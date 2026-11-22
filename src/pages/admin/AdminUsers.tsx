@@ -453,54 +453,54 @@ const AdminUsers = () => {
                 <Loader2 className="w-8 h-8 animate-spin text-red-500" />
               </div>
             ) : pendingUsers.length === 0 ? (
-              <div className="bg-[#0d0e12] border border-zinc-800 rounded-3xl p-16 flex flex-col items-center justify-center text-center shadow-2xl">
-                <div className="w-20 h-20 rounded-full bg-zinc-800/30 border border-zinc-800 flex items-center justify-center mb-5">
-                  <ShieldAlert className="w-10 h-10 text-zinc-600" />
+              <div className="bg-card border border-border rounded-3xl p-16 flex flex-col items-center justify-center text-center shadow-sm dark:shadow-2xl">
+                <div className="w-20 h-20 rounded-full bg-muted border border-border flex items-center justify-center mb-5">
+                  <ShieldAlert className="w-10 h-10 text-muted-foreground" />
                 </div>
-                <h3 className="text-2xl font-black text-white mb-2">No Pending Approvals</h3>
-                <p className="text-zinc-500 max-w-sm">All identity verifications have been processed. Great job keeping the queue perfectly clean!</p>
+                <h3 className="text-2xl font-black text-foreground mb-2">No Pending Approvals</h3>
+                <p className="text-muted-foreground max-w-sm">All identity verifications have been processed. Great job keeping the queue perfectly clean!</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {pendingUsers.map(user => (
-                  <div key={user.uid} className="bg-[#0d0e12] border border-zinc-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between">
+                  <div key={user.uid} className="bg-card border border-border rounded-3xl p-6 shadow-sm hover:shadow-md dark:shadow-xl flex flex-col justify-between transition-all">
                     <div>
                       <div className="flex items-center gap-4 mb-4">
-                        <img src={resolveUserAvatar(user.avatar, user.name)} alt="avatar" className="w-12 h-12 rounded-xl object-cover ring-2 ring-zinc-800" />
-                        <div>
-                          <div className="font-bold text-white text-base flex items-center gap-2">
-                            <span>{user.name}</span>
-                            <span className="text-xs bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-full font-mono">
+                        <img src={resolveUserAvatar(user.avatar, user.name)} alt="avatar" className="w-12 h-12 rounded-xl object-cover border border-border bg-muted shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-bold text-foreground text-base flex items-center gap-2 flex-wrap">
+                            <span className="truncate">{user.name}</span>
+                            <span className="text-xs bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/25 px-2 py-0.5 rounded-full font-mono">
                               @{String(user.username || user.handle || user.name || 'creator').replace(/^@+/, '')}
                             </span>
                           </div>
-                          <div className="text-xs text-zinc-500">{user.email}</div>
-                          <div className="text-[10px] text-zinc-400 uppercase font-black mt-1">
-                            Role: <span className="text-red-400">{user.role || 'creator'}</span>
+                          <div className="text-xs text-muted-foreground truncate">{user.email}</div>
+                          <div className="text-[10px] text-muted-foreground uppercase font-black mt-1">
+                            Role: <span className="text-red-600 dark:text-red-400">{user.role || 'creator'}</span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl mb-5 space-y-2">
-                        <div className="flex items-center justify-between border-b border-zinc-800/80 pb-1.5">
-                          <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-black">Public Username</span>
-                          <span className="text-xs font-mono font-bold text-amber-400">@{String(user.username || user.handle || user.name || '').replace(/^@+/, '')}</span>
+                      <div className="bg-muted/60 border border-border p-3.5 rounded-xl mb-5 space-y-2">
+                        <div className="flex items-center justify-between border-b border-border pb-1.5 gap-2">
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-black">Public Username</span>
+                          <span className="text-xs font-mono font-bold text-amber-700 dark:text-amber-400 truncate">@{String(user.username || user.handle || user.name || '').replace(/^@+/, '')}</span>
                         </div>
-                        <div className="flex items-center justify-between border-b border-zinc-800/80 pb-1.5">
-                          <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-black">M-Pesa Phone</span>
-                          <span className="text-xs font-bold text-white">{user.phone || 'Not provided'}</span>
+                        <div className="flex items-center justify-between border-b border-border pb-1.5 gap-2">
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-black">M-Pesa Phone</span>
+                          <span className="text-xs font-bold text-foreground truncate">{user.phone || 'Not provided'}</span>
                         </div>
-                        <div className="flex items-center justify-between border-b border-zinc-800/80 pb-1.5">
-                          <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-black">Legal Full Name</span>
-                          <span className="text-xs font-bold text-white">{user.legal_name || 'Not provided'}</span>
+                        <div className="flex items-center justify-between border-b border-border pb-1.5 gap-2">
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-black">Legal Full Name</span>
+                          <span className="text-xs font-bold text-foreground truncate">{user.legal_name || 'Not provided'}</span>
                         </div>
-                        <div className="flex items-center justify-between border-b border-zinc-800/80 pb-1.5">
-                          <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-black">National ID / Passport</span>
-                          <span className="text-xs font-mono font-bold text-zinc-300">{user.national_id_number || 'Not provided'}</span>
+                        <div className="flex items-center justify-between border-b border-border pb-1.5 gap-2">
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-black">National ID / Passport</span>
+                          <span className="text-xs font-mono font-bold text-foreground truncate">{user.national_id_number || 'Not provided'}</span>
                         </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-black">Date of Birth</span>
-                          <span className="text-xs font-bold text-zinc-300">{user.dob || 'Not provided'}</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-black">Date of Birth</span>
+                          <span className="text-xs font-bold text-foreground tabular-nums">{user.dob || 'Not provided'}</span>
                         </div>
                       </div>
 
@@ -509,35 +509,35 @@ const AdminUsers = () => {
                           ['National ID / Passport', kycDocumentUrls[user.uid]?.id],
                           ['Selfie with ID', kycDocumentUrls[user.uid]?.selfie],
                         ].map(([label, url]) => (
-                          <div key={label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-2.5 flex flex-col items-center">
-                            <div className="text-[10px] text-zinc-500 uppercase font-black mb-1.5 text-center">{label}</div>
+                          <div key={label} className="rounded-xl border border-border bg-muted/50 p-2.5 flex flex-col items-center">
+                            <div className="text-[10px] text-muted-foreground uppercase font-black mb-1.5 text-center">{label}</div>
                             {url ? (
                               <div className="w-full flex flex-col items-center gap-1.5">
-                                <a href={url} target="_blank" rel="noreferrer" className="w-full h-24 rounded-lg overflow-hidden border border-zinc-800 hover:border-red-500 transition-colors block">
+                                <a href={url} target="_blank" rel="noreferrer" className="w-full h-24 rounded-lg overflow-hidden border border-border hover:border-red-500 transition-colors block bg-card">
                                   <img src={url} alt={label || 'KYC Document'} className="w-full h-full object-cover" />
                                 </a>
-                                <a href={url} target="_blank" rel="noreferrer" className="text-[11px] text-blue-400 hover:underline font-bold">Review Full Photo ↗</a>
+                                <a href={url} target="_blank" rel="noreferrer" className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-bold">Review Full Photo ↗</a>
                               </div>
                             ) : (
-                              <span className="text-xs text-zinc-500 py-6">Missing or unavailable</span>
+                              <span className="text-xs text-muted-foreground py-6 text-center">Missing or unavailable</span>
                             )}
                           </div>
                         ))}
                       </div>
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-3 pt-4 border-t border-zinc-800">
+                    <div className="grid grid-cols-2 gap-3 pt-4 border-t border-border">
                       <button 
                         disabled={actionLoading === user.uid || !user.legal_name?.trim() || !user.national_id_number?.trim() || !user.dob || !user.kyc_id_url || !user.kyc_selfie_url || !kycDocumentUrls[user.uid]?.id || !kycDocumentUrls[user.uid]?.selfie}
                         onClick={() => handleKycAction(user.uid, 'verified')}
-                        className="py-3 bg-emerald-600/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-600 hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5"
+                        className="py-3 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-600 hover:text-white dark:bg-emerald-600/10 dark:text-emerald-400 dark:border-emerald-500/20 dark:hover:bg-emerald-600 dark:hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 disabled:opacity-45"
                       >
                         {actionLoading === user.uid ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Check className="w-4 h-4" /> Approve</>}
                       </button>
                       <button 
                         disabled={actionLoading === user.uid}
                         onClick={() => handleKycAction(user.uid, 'rejected')}
-                        className="py-3 bg-red-600/10 text-red-500 border border-red-500/20 hover:bg-red-600 hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5"
+                        className="py-3 bg-red-50 text-red-700 border border-red-200 hover:bg-red-600 hover:text-white dark:bg-red-600/10 dark:text-red-500 dark:border-red-500/20 dark:hover:bg-red-600 dark:hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 disabled:opacity-45"
                       >
                         {actionLoading === user.uid ? <Loader2 className="w-4 h-4 animate-spin" /> : <><X className="w-4 h-4" /> Reject</>}
                       </button>

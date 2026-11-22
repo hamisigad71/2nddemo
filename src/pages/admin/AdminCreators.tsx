@@ -456,56 +456,56 @@ const AdminCreators = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {pendingCreators.length === 0 ? (
-              <div className="col-span-full py-8 text-center text-zinc-500 font-medium bg-[#0d0e12] border border-zinc-800 rounded-3xl">No pending applications in the queue.</div>
+              <div className="col-span-full py-8 text-center text-muted-foreground font-medium bg-card border border-border rounded-3xl shadow-sm">No pending applications in the queue.</div>
             ) : pendingCreators.map((p, i) => {
               const docIdUrl = resolvedDocs[p.id]?.id || p.idDocUrl;
               const docSelfieUrl = resolvedDocs[p.id]?.selfie || p.selfieUrl;
               return (
-                <div key={p.id} className="bg-[#0d0e12] border border-zinc-800 rounded-3xl p-6 hover:border-zinc-700 transition-all group relative overflow-hidden shadow-xl flex flex-col justify-between">
+                <div key={p.id} className="bg-card border border-border rounded-3xl p-6 hover:border-slate-300 dark:hover:border-zinc-700 transition-all group relative overflow-hidden shadow-sm hover:shadow-md dark:shadow-xl flex flex-col justify-between">
                   <div>
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-yellow-500/5 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2"></div>
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-primary/[0.05] dark:bg-amber-500/10 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
                     
                     <div className="flex items-start justify-between relative z-10 mb-4">
                       <div className="flex items-center gap-4">
                         <div className="relative shrink-0 w-14 h-14">
-                          <img src={p.img} className="w-full h-full rounded-full object-cover border-2 border-zinc-700 group-hover:border-yellow-500/50 transition-colors" />
-                          <div className="absolute -bottom-1 -right-1 bg-yellow-500/20 border border-yellow-500/40 text-yellow-500 w-5 h-5 rounded-full flex items-center justify-center">
+                          <img src={p.img} className="w-full h-full rounded-full object-cover border-2 border-border group-hover:border-amber-500/50 transition-colors bg-muted" />
+                          <div className="absolute -bottom-1 -right-1 bg-amber-50 dark:bg-yellow-500/20 border border-amber-300 dark:border-yellow-500/40 text-amber-600 dark:text-yellow-400 w-5 h-5 rounded-full flex items-center justify-center">
                             <Clock className="w-3 h-3" />
                           </div>
                         </div>
                         <div>
-                          <div className="font-bold text-white text-base">{p.name || `Applicant ${i+1}`}</div>
-                          <div className="text-xs text-zinc-500">{p.email}</div>
-                          <div className="text-[11px] text-zinc-500 mt-1 font-medium bg-zinc-900 border border-zinc-800 px-2 py-0.5 rounded-md inline-block uppercase tracking-wider">Niche: {p.category}</div>
+                          <div className="font-bold text-foreground text-base">{p.name || `Applicant ${i+1}`}</div>
+                          <div className="text-xs text-muted-foreground">{p.email}</div>
+                          <div className="text-[11px] text-muted-foreground mt-1 font-medium bg-muted border border-border px-2 py-0.5 rounded-md inline-block uppercase tracking-wider">Niche: {p.category}</div>
                         </div>
                       </div>
                     </div>
 
                     {/* Legal Identity Summary */}
-                    <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-2xl p-3 mb-4 space-y-1.5 text-xs relative z-10">
-                      <div className="flex items-center justify-between">
-                        <span className="text-zinc-500 font-bold uppercase text-[10px]">Legal Name</span>
-                        <span className="text-white font-bold">{p.legalName || 'Not provided'}</span>
+                    <div className="bg-muted/60 border border-border rounded-2xl p-3 mb-4 space-y-1.5 text-xs relative z-10">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground font-bold uppercase text-[10px]">Legal Name</span>
+                        <span className="text-foreground font-bold truncate">{p.legalName || 'Not provided'}</span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-zinc-500 font-bold uppercase text-[10px]">National ID / Passport</span>
-                        <span className="text-amber-400 font-mono font-bold">{p.nationalId || 'Not provided'}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground font-bold uppercase text-[10px]">National ID / Passport</span>
+                        <span className="text-amber-700 dark:text-amber-400 font-mono font-bold truncate">{p.nationalId || 'Not provided'}</span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-zinc-500 font-bold uppercase text-[10px]">Date of Birth</span>
-                        <span className="text-zinc-300 font-semibold">{p.dob || 'Not provided'}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground font-bold uppercase text-[10px]">Date of Birth</span>
+                        <span className="text-foreground font-semibold tabular-nums">{p.dob || 'Not provided'}</span>
                       </div>
                     </div>
                     
                     {/* Uploaded ID & Selfie Visual Previews */}
                     <div className="grid grid-cols-2 gap-3 mb-5 relative z-10">
-                      <div className="border border-zinc-800 bg-zinc-900/60 rounded-2xl p-2.5 flex flex-col items-center">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5">National ID Photo</span>
+                      <div className="border border-border bg-muted/50 rounded-2xl p-2.5 flex flex-col items-center">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-1.5">National ID Photo</span>
                         {docIdUrl ? (
                           <button
                             type="button"
                             onClick={() => setKycModalCreator(p)}
-                            className="w-full h-28 rounded-xl overflow-hidden border border-zinc-700 hover:border-red-500 transition-all relative group/img cursor-pointer"
+                            className="w-full h-28 rounded-xl overflow-hidden border border-border hover:border-red-500 transition-all relative group/img cursor-pointer bg-card"
                           >
                             <img src={docIdUrl} alt="National ID" className="w-full h-full object-cover" />
                             <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-[10px] font-bold text-white">
@@ -513,20 +513,20 @@ const AdminCreators = () => {
                             </span>
                           </button>
                         ) : (
-                          <div className="w-full h-28 rounded-xl border border-dashed border-zinc-800 flex flex-col items-center justify-center text-zinc-500 text-[11px] gap-1">
-                            <XCircle className="w-4 h-4 text-zinc-600" />
+                          <div className="w-full h-28 rounded-xl border border-dashed border-border bg-card flex flex-col items-center justify-center text-muted-foreground text-[11px] gap-1">
+                            <XCircle className="w-4 h-4 text-muted-foreground/70" />
                             <span>Not Provided</span>
                           </div>
                         )}
                       </div>
 
-                      <div className="border border-zinc-800 bg-zinc-900/60 rounded-2xl p-2.5 flex flex-col items-center">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5">Selfie with ID</span>
+                      <div className="border border-border bg-muted/50 rounded-2xl p-2.5 flex flex-col items-center">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-1.5">Selfie with ID</span>
                         {docSelfieUrl ? (
                           <button
                             type="button"
                             onClick={() => setKycModalCreator(p)}
-                            className="w-full h-28 rounded-xl overflow-hidden border border-zinc-700 hover:border-red-500 transition-all relative group/img cursor-pointer"
+                            className="w-full h-28 rounded-xl overflow-hidden border border-border hover:border-red-500 transition-all relative group/img cursor-pointer bg-card"
                           >
                             <img src={docSelfieUrl} alt="Selfie with ID" className="w-full h-full object-cover" />
                             <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-[10px] font-bold text-white">
@@ -534,8 +534,8 @@ const AdminCreators = () => {
                             </span>
                           </button>
                         ) : (
-                          <div className="w-full h-28 rounded-xl border border-dashed border-zinc-800 flex flex-col items-center justify-center text-zinc-500 text-[11px] gap-1">
-                            <XCircle className="w-4 h-4 text-zinc-600" />
+                          <div className="w-full h-28 rounded-xl border border-dashed border-border bg-card flex flex-col items-center justify-center text-muted-foreground text-[11px] gap-1">
+                            <XCircle className="w-4 h-4 text-muted-foreground/70" />
                             <span>Not Provided</span>
                           </div>
                         )}
@@ -548,7 +548,7 @@ const AdminCreators = () => {
                       type="button"
                       onClick={() => handleApproveCreator(p.id, 'vip')}
                       disabled={!p.hasId || !p.hasSelfie}
-                      className="flex-1 py-3 px-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-600 hover:to-yellow-700 disabled:opacity-40 text-black font-black text-[10px] uppercase tracking-wider transition-all flex items-center justify-center gap-1 shadow-md shadow-amber-500/20 cursor-pointer disabled:cursor-not-allowed"
+                      className="flex-1 py-3 px-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 disabled:opacity-45 disabled:shadow-none text-amber-950 font-black text-[10px] uppercase tracking-wider border border-amber-600/20 transition-all flex items-center justify-center gap-1 shadow-sm shadow-amber-500/20 cursor-pointer disabled:cursor-not-allowed"
                     >
                       <Crown className="w-3.5 h-3.5" /> Approve VIP
                     </button>
@@ -556,17 +556,17 @@ const AdminCreators = () => {
                       type="button"
                       onClick={() => handleApproveCreator(p.id, 'creator')}
                       disabled={!p.hasId || !p.hasSelfie}
-                      className="flex-1 py-3 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-black text-[10px] uppercase tracking-wider transition-all flex items-center justify-center gap-1 shadow-md shadow-emerald-600/20 cursor-pointer disabled:cursor-not-allowed"
+                      className="flex-1 py-3 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 disabled:opacity-45 disabled:shadow-none text-white font-black text-[10px] uppercase tracking-wider transition-all flex items-center justify-center gap-1 shadow-sm shadow-emerald-600/20 cursor-pointer disabled:cursor-not-allowed"
                     >
                       <Check className="w-3.5 h-3.5" /> Approve
                     </button>
                     <button
                       type="button"
                       onClick={() => setKycModalCreator(p)}
-                      className="px-3 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700 text-[10px] font-bold transition-all flex items-center justify-center cursor-pointer"
+                      className="px-3 py-3 rounded-xl bg-muted hover:bg-accent text-foreground border border-border text-[10px] font-bold transition-all flex items-center justify-center cursor-pointer"
                       title="Inspect KYC Dossier"
                     >
-                      <Eye className="w-4 h-4" />
+                      <Eye className="w-4 h-4 text-muted-foreground" />
                     </button>
                   </div>
                 </div>
