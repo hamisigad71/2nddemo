@@ -237,17 +237,24 @@ const AdminUsers = () => {
       <div className="p-4 md:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto custom-scrollbar overflow-y-auto">
 
         {/* Premium Header Section */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 bg-gradient-to-r from-[#0d0e12] to-[#0d0e12] p-6 lg:p-8 rounded-3xl border border-zinc-800/80 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-red-600/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3"></div>
+        <section className="relative overflow-hidden flex flex-col sm:flex-row sm:items-end justify-between gap-6 rounded-2xl sm:rounded-3xl border border-border bg-card p-6 lg:p-8 shadow-sm dark:shadow-2xl">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-primary/70 via-rose-400/40 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-primary/[0.06] dark:bg-primary/10 blur-3xl"
+          />
           
           <div className="relative z-10 flex-1">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-xl bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500">
+            <div className="flex items-center gap-3.5 mb-2">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-red-200/80 bg-red-50 text-red-600 shadow-xs dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-400">
                 <Users className="w-5 h-5" />
               </div>
-              <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight">Subscriber / Fan Management</h1>
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-foreground tracking-tight">Subscriber / Fan Management</h1>
             </div>
-            <p className="text-zinc-400 text-sm font-medium max-w-xl leading-relaxed mb-6">
+            <p className="text-muted-foreground text-sm font-medium max-w-xl leading-relaxed mb-6">
               View and manage all registered subscribers and fans directly from the live database. Manage bans, verification, and subscriber activity.
             </p>
             
@@ -256,8 +263,8 @@ const AdminUsers = () => {
                 onClick={() => setView('list')}
                 className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 ${
                   view === 'list' 
-                    ? 'bg-red-600 text-white shadow-lg shadow-red-600/25 border border-red-500 scale-100' 
-                    : 'bg-[#0d0e12] text-zinc-400 hover:text-white border border-zinc-800 hover:border-zinc-700'
+                    ? 'bg-red-600 text-white shadow-sm shadow-red-600/20 border border-red-500 scale-100' 
+                    : 'bg-muted text-muted-foreground hover:text-foreground border border-border hover:bg-accent'
                 }`}
               >
                 All Subscribers ({usersList.length})
@@ -266,8 +273,8 @@ const AdminUsers = () => {
                 onClick={() => setView('kyc')}
                 className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 relative ${
                   view === 'kyc' 
-                    ? 'bg-red-600 text-white shadow-lg shadow-red-600/25 border border-red-500 scale-100' 
-                    : 'bg-[#0d0e12] text-zinc-400 hover:text-white border border-zinc-800 hover:border-zinc-700'
+                    ? 'bg-red-600 text-white shadow-sm shadow-red-600/20 border border-red-500 scale-100' 
+                    : 'bg-muted text-muted-foreground hover:text-foreground border border-border hover:bg-accent'
                 }`}
               >
                 ID Verifications / KYC
@@ -277,7 +284,7 @@ const AdminUsers = () => {
               </button>
             </div>
           </div>
-        </div>
+        </section>
 
         {view === 'list' ? (
           <>

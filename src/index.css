@@ -95,14 +95,14 @@ html.light, .light {
 
   /* Stat cards, tables and container backgrounds in Admin & User */
   .bg-card,
-  [class*=bg-card],
+  [class*="bg-card"],
   .card,
-  [class*=bg-[#0d0e12]],
-  [class*=bg-[#0D0E12]],
-  [class*=bg-[#0c0d12]],
-  [class*=bg-[#0a0b0f]],
-  [class*=bg-[#111217]],
-  [class*=bg-[#101116]] {
+  [class*="bg-[#0d0e12]"]:not([class*="fixed"]):not([class*="inset-0"]),
+  [class*="bg-[#0D0E12]"]:not([class*="fixed"]):not([class*="inset-0"]),
+  [class*="bg-[#0c0d12]"]:not([class*="fixed"]):not([class*="inset-0"]),
+  [class*="bg-[#0a0b0f]"]:not([class*="fixed"]):not([class*="inset-0"]),
+  [class*="bg-[#111217]"]:not([class*="fixed"]):not([class*="inset-0"]),
+  [class*="bg-[#101116]"]:not([class*="fixed"]):not([class*="inset-0"]) {
     background-color: #ffffff !important;
     color: var(--card-fg) !important;
     border-color: #dbe2ea !important;
@@ -236,6 +236,16 @@ html.light, .light {
     color: var(--card-fg) !important;
   }
 
+  /* Ensure non-overlay dark-hex gradient containers become crisp light cards */
+  [class*="from-[#0d0e12]"]:not([class*="inset-0"]):not([class*="dark:from-"]),
+  [class*="from-[#0D0E12]"]:not([class*="inset-0"]):not([class*="dark:from-"]) {
+    background-image: none !important;
+    background-color: var(--card) !important;
+    color: var(--card-fg) !important;
+    border-color: var(--border) !important;
+    box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.06) !important;
+  }
+
   /* 2. Semi-transparent backdrop cards & overlays */
   [class*="bg-zinc-900/"]:not([class*="fixed"]):not([class*="absolute inset-0"]),
   [class*="bg-zinc-950/"]:not([class*="fixed"]):not([class*="absolute inset-0"]),
@@ -360,18 +370,18 @@ html.light, .light {
   }
 
   /* 9. CRITICAL FIX FOR LIGHT MODE: Ensure semi-transparent badges/buttons NEVER have washed out white layers or white text */
-  [class*="bg-red-600/"]:not(button:hover):not(a:hover):not(.bg-red-600):not(.bg-rose-600),
-  [class*="bg-red-500/"]:not(button:hover):not(a:hover):not(.bg-red-500):not(.bg-rose-500),
-  [class*="bg-rose-600/"]:not(button:hover):not(a:hover):not(.bg-rose-600):not(.bg-red-600),
-  [class*="bg-rose-500/"]:not(button:hover):not(a:hover):not(.bg-rose-500):not(.bg-red-500) {
+  [class*="bg-red-600/"]:not(button:hover):not(a:hover):not(.bg-red-600):not(.bg-rose-600):not([class*="blur-"]),
+  [class*="bg-red-500/"]:not(button:hover):not(a:hover):not(.bg-red-500):not(.bg-rose-500):not([class*="blur-"]),
+  [class*="bg-rose-600/"]:not(button:hover):not(a:hover):not(.bg-rose-600):not(.bg-red-600):not([class*="blur-"]),
+  [class*="bg-rose-500/"]:not(button:hover):not(a:hover):not(.bg-rose-500):not(.bg-red-500):not([class*="blur-"]) {
     background-color: hsl(0 85% 96%) !important;
     border-color: hsl(0 85% 85%) !important;
     color: hsl(0 85% 42%) !important;
   }
-  [class*="bg-red-600/"]:not(button:hover):not(a:hover):not(.bg-red-600):not(.bg-rose-600) *,
-  [class*="bg-red-500/"]:not(button:hover):not(a:hover):not(.bg-red-500):not(.bg-rose-500) *,
-  [class*="bg-rose-600/"]:not(button:hover):not(a:hover):not(.bg-rose-600):not(.bg-red-600) *,
-  [class*="bg-rose-500/"]:not(button:hover):not(a:hover):not(.bg-rose-500):not(.bg-red-500) * {
+  [class*="bg-red-600/"]:not(button:hover):not(a:hover):not(.bg-red-600):not(.bg-rose-600):not([class*="blur-"]) *,
+  [class*="bg-red-500/"]:not(button:hover):not(a:hover):not(.bg-red-500):not(.bg-rose-500):not([class*="blur-"]) *,
+  [class*="bg-rose-600/"]:not(button:hover):not(a:hover):not(.bg-rose-600):not(.bg-red-600):not([class*="blur-"]) *,
+  [class*="bg-rose-500/"]:not(button:hover):not(a:hover):not(.bg-rose-500):not(.bg-red-500):not([class*="blur-"]) * {
     color: hsl(0 85% 42%) !important;
   }
 
@@ -430,40 +440,51 @@ html.light, .light {
     color: #ffffff !important;
   }
 
-  [class*="bg-amber-500/"],
-  [class*="bg-amber-600/"],
-  [class*="bg-yellow-500/"],
-  [class*="bg-amber-950/"] {
+  [class*="bg-amber-500/"]:not([class*="blur-"]),
+  [class*="bg-amber-600/"]:not([class*="blur-"]),
+  [class*="bg-yellow-500/"]:not([class*="blur-"]),
+  [class*="bg-amber-950/"]:not([class*="blur-"]) {
     background-color: hsl(45 93% 95%) !important;
     border-color: hsl(45 93% 82%) !important;
     color: hsl(38 92% 35%) !important;
   }
-  [class*="bg-amber-500/"] *,
-  [class*="bg-amber-600/"] *,
-  [class*="bg-yellow-500/"] *,
-  [class*="bg-amber-950/"] * {
+  [class*="bg-amber-500/"]:not([class*="blur-"]) *,
+  [class*="bg-amber-600/"]:not([class*="blur-"]) *,
+  [class*="bg-yellow-500/"]:not([class*="blur-"]) *,
+  [class*="bg-amber-950/"]:not([class*="blur-"]) * {
     color: hsl(38 92% 35%) !important;
   }
 
-  [class*="bg-emerald-500/"],
-  [class*="bg-emerald-600/"] {
+  [class*="bg-emerald-500/"]:not(button:hover):not(a:hover):not([class*="blur-"]),
+  [class*="bg-emerald-600/"]:not(button:hover):not(a:hover):not([class*="blur-"]) {
     background-color: hsl(152 75% 95%) !important;
     border-color: hsl(152 75% 82%) !important;
     color: hsl(152 75% 30%) !important;
   }
-  [class*="bg-emerald-500/"] *,
-  [class*="bg-emerald-600/"] * {
+  [class*="bg-emerald-500/"]:not(button:hover):not(a:hover):not([class*="blur-"]) *,
+  [class*="bg-emerald-600/"]:not(button:hover):not(a:hover):not([class*="blur-"]) * {
     color: hsl(152 75% 30%) !important;
   }
 
-  [class*="bg-blue-500/"],
-  [class*="bg-blue-600/"] {
+  button[class*="hover:bg-emerald-500"]:hover,
+  button[class*="hover:bg-emerald-600"]:hover {
+    background-color: #059669 !important;
+    color: #ffffff !important;
+    border-color: #059669 !important;
+  }
+  button[class*="hover:bg-emerald-500"]:hover *,
+  button[class*="hover:bg-emerald-600"]:hover * {
+    color: #ffffff !important;
+  }
+
+  [class*="bg-blue-500/"]:not([class*="blur-"]),
+  [class*="bg-blue-600/"]:not([class*="blur-"]) {
     background-color: hsl(217 91% 95%) !important;
     border-color: hsl(217 91% 82%) !important;
     color: hsl(217 91% 45%) !important;
   }
-  [class*="bg-blue-500/"] *,
-  [class*="bg-blue-600/"] * {
+  [class*="bg-blue-500/"]:not([class*="blur-"]) *,
+  [class*="bg-blue-600/"]:not([class*="blur-"]) * {
     color: hsl(217 91% 45%) !important;
   }
 

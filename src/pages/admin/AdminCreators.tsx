@@ -176,35 +176,42 @@ const AdminCreators = () => {
       <div className="p-4 md:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto custom-scrollbar overflow-y-auto">
 
         {/* Header Section */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 bg-gradient-to-r from-[#0d0e12] to-[#0d0e12] p-6 lg:p-8 rounded-3xl border border-zinc-800/80 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-red-600/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3"></div>
+        <section className="relative overflow-hidden flex flex-col sm:flex-row sm:items-end justify-between gap-6 rounded-2xl sm:rounded-3xl border border-border bg-card p-6 lg:p-8 shadow-sm dark:shadow-2xl">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-primary/70 via-rose-400/40 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-primary/[0.06] dark:bg-primary/10 blur-3xl"
+          />
           
           <div className="relative z-10 flex-1">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-xl bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500">
+            <div className="flex items-center gap-3.5 mb-2">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-red-200/80 bg-red-50 text-red-600 shadow-xs dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-400">
                 <Users className="w-5 h-5" />
               </div>
-              <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight">Creator Management</h1>
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-foreground tracking-tight">Creator Management</h1>
             </div>
-            <p className="text-zinc-400 text-sm font-medium max-w-xl leading-relaxed">
+            <p className="text-muted-foreground text-sm font-medium max-w-xl leading-relaxed">
               Oversee the elite creator roster. Manage verifications, monitor revenue performance, and handle creator access levels securely.
             </p>
           </div>
           <div className="relative z-10 flex gap-4 shrink-0">
-            <div className="bg-[#0d0e12] border border-zinc-800 rounded-2xl p-4 flex flex-col items-center justify-center min-w-[100px]">
-              <span className="text-2xl font-black text-white">{creatorsList.length}</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider">Total</span>
+            <div className="bg-muted/60 border border-border rounded-2xl p-4 flex flex-col items-center justify-center min-w-[100px]">
+              <span className="text-2xl font-black text-foreground">{creatorsList.length}</span>
+              <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Total</span>
             </div>
             <button
               onClick={() => setFilter('pending')}
-              className="bg-red-950/20 border border-red-500/20 rounded-2xl p-4 flex flex-col items-center justify-center min-w-[100px] shadow-[0_0_15px_rgba(220,38,38,0.05)] hover:border-red-500/40 hover:bg-red-950/30 transition-all cursor-pointer text-center"
+              className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-500/20 rounded-2xl p-4 flex flex-col items-center justify-center min-w-[100px] shadow-xs hover:border-red-400 dark:hover:border-red-500/40 hover:bg-red-100/70 dark:hover:bg-red-950/30 transition-all cursor-pointer text-center"
               title="Filter by pending creators"
             >
-              <span className="text-2xl font-black text-red-500 drop-shadow-md">{pendingCreators.length}</span>
-              <span className="text-[10px] uppercase font-bold text-red-400 tracking-wider">Pending</span>
+              <span className="text-2xl font-black text-red-600 dark:text-red-500">{pendingCreators.length}</span>
+              <span className="text-[10px] uppercase font-bold text-red-600 dark:text-red-400 tracking-wider">Pending</span>
             </button>
           </div>
-        </div>
+        </section>
 
         {/* Controls / Filters */}
         <div className="flex flex-col md:flex-row gap-4 items-center justify-between">

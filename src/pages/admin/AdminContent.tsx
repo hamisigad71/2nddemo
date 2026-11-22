@@ -158,11 +158,18 @@ const AdminContent = () => {
       <div className="p-3 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 max-w-7xl mx-auto pb-24">
 
         {/* Header Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 bg-gradient-to-r from-card via-card to-card/60 p-5 sm:p-8 rounded-3xl border border-border shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-72 h-72 bg-red-600/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+        <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 bg-card p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-border shadow-sm dark:shadow-xl relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-primary/70 via-rose-400/40 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 bg-primary/[0.06] dark:bg-primary/10 rounded-full blur-3xl"
+          />
           <div className="relative z-10 space-y-2">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500 shadow-inner">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-red-200/80 bg-red-50 text-red-600 shadow-xs dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-400">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-foreground tracking-tight">Content Moderation</h1>
@@ -179,7 +186,7 @@ const AdminContent = () => {
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Refresh Posts</span>
           </button>
-        </div>
+        </section>
 
         {/* Overview Metric Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

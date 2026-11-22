@@ -72,25 +72,32 @@ const AdminAuditLog = () => {
       <div className="p-4 md:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto custom-scrollbar overflow-y-auto">
 
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 bg-gradient-to-r from-[#0d0e12] to-[#0d0e12] p-6 lg:p-8 rounded-3xl border border-zinc-800/80 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-red-600/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3" />
+        <section className="relative overflow-hidden flex flex-col sm:flex-row sm:items-end justify-between gap-6 rounded-2xl sm:rounded-3xl border border-border bg-card p-6 lg:p-8 shadow-sm dark:shadow-2xl">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-primary/70 via-rose-400/40 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-primary/[0.06] dark:bg-primary/10 blur-3xl"
+          />
           <div className="relative z-10">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-xl bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500">
+            <div className="flex items-center gap-3.5 mb-2">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-red-200/80 bg-red-50 text-red-600 shadow-xs dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-400">
                 <Shield className="w-5 h-5" />
               </div>
-              <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight">Admin Audit Log</h1>
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-foreground tracking-tight">Admin Audit Log</h1>
             </div>
-            <p className="text-zinc-400 text-sm font-medium leading-relaxed">A chronological, tamper-evident trail of administrative decisions, account moderation, and platform updates.</p>
+            <p className="text-muted-foreground text-sm font-medium leading-relaxed">A chronological, tamper-evident trail of administrative decisions, account moderation, and platform updates.</p>
           </div>
           <button 
             onClick={handleExportCSV}
             disabled={filtered.length === 0}
-            className="relative z-10 flex items-center gap-2 px-5 py-3 bg-zinc-800 border border-zinc-700 text-zinc-300 hover:text-white hover:border-zinc-500 text-sm font-black rounded-2xl transition-all active:scale-95 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="relative z-10 flex items-center gap-2 px-5 py-3 bg-muted hover:bg-accent border border-border text-foreground text-sm font-black rounded-2xl transition-all active:scale-95 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Download className="w-4 h-4" /> Export CSV
           </button>
-        </div>
+        </section>
 
         {/* Filters */}
         <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
