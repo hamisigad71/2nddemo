@@ -329,6 +329,7 @@ const Login = () => {
 
       // 5. Update users table with profile photo, cover photo, creator role and KYC details
       const userUpdatePayload: Record<string, any> = {
+        ...(creatorName && creatorName !== 'Creator' ? { name: creatorName } : {}),
         avatar: finalAvatarUrl,
         avatar_url: finalAvatarUrl,
         cover_image: finalCoverUrl,
@@ -359,6 +360,7 @@ const Login = () => {
         console.warn('Notice updating users table:', userUpdateError.message);
         // Fallback without extended KYC columns
         await supabase.from('users').update({
+          ...(creatorName && creatorName !== 'Creator' ? { name: creatorName } : {}),
           avatar: finalAvatarUrl,
           avatar_url: finalAvatarUrl,
           cover_image: finalCoverUrl,

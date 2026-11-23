@@ -33,6 +33,10 @@ import {
   buildTransactionPaymentNotification,
   getPaymentMethodLabel,
 } from "./paymentNotifications";
+import {
+  resolveCreatorAnnouncementName,
+  deduplicateNotifications,
+} from "./creatorNotifications";
 
 export const PLATFORM_FEE = 0.3;
 
@@ -54,22 +58,29 @@ export const calculateFeeSplit = (
 
 export const createUserProfile = async (uid: string, data: any) => {
   const initialAvatar = data.avatar || getDefaultAvatar(data.name);
+  const resolvedInputName =
+    resolveCreatorAnnouncementName(data.name, data.username) ||
+    data.name ||
+    data.username ||
+    (data.email ? String(data.email).split("@")[0] : undefined);
 
   // Check by uid first (same auth session)
   const { data: byUid } = await supabase
     .from("users")
-    .select("uid, role, created_at")
+    .select("uid, role, name, avatar, created_at")
     .eq("uid", uid)
     .maybeSingle();
   if (byUid) {
-    // If role was explicitly specified (e.g. 'creator' or 'subscriber') and differs from existing role, update it
-    if (data.role && data.role !== byUid.role) {
-      await supabase.from("users").update({ role: data.role }).eq("uid", uid);
-      byUid.role = data.role;
-    }
+    const effectiveName =
+      resolveCreatorAnnouncementName(resolvedInputName, byUid.name) ||
+      resolvedInputName ||
+      byUid.name;
+    // Combine role, name, avatar, and metadata in a SINGLE update so triggers never fire with blank name
     const userUpdates: Record<string, any> = {
-      ...(data.name ? { name: data.name } : {}),
+      ...(data.role && data.role !== byUid.role ? { role: data.role } : {}),
+      ...(effectiveName && effectiveName !== byUid.name ? { name: effectiveName } : {}),
       ...(data.avatar ? { avatar: data.avatar } : {}),
+      ...(data.cover_image ? { cover_image: data.cover_image } : {}),
       ...(data.phone ? { phone: data.phone } : {}),
       ...(data.gender !== undefined ? { gender: data.gender } : {}),
       ...(data.gender_description !== undefined
@@ -106,7 +117,8 @@ export const createUserProfile = async (uid: string, data: any) => {
           updErr.code === "PGRST204")
       ) {
         const coreUpdates: Record<string, any> = {
-          ...(data.name ? { name: data.name } : {}),
+          ...(data.role && data.role !== byUid.role ? { role: data.role } : {}),
+          ...(effectiveName && effectiveName !== byUid.name ? { name: effectiveName } : {}),
           ...(data.avatar ? { avatar: data.avatar } : {}),
           ...(data.phone ? { phone: data.phone } : {}),
         };
@@ -121,7 +133,7 @@ export const createUserProfile = async (uid: string, data: any) => {
         const { error } = await supabase.from("creator_profiles").upsert(
           {
             user_id: uid,
-            display_name: data.name,
+            ...(effectiveName ? { display_name: effectiveName } : {}),
             ...(data.gender !== undefined ? { gender: data.gender } : {}),
             ...(data.gender_description !== undefined
               ? { gender_description: data.gender_description }
@@ -129,8 +141,8 @@ export const createUserProfile = async (uid: string, data: any) => {
             ...(data.dob !== undefined && data.dob !== null
               ? { dob: data.dob }
               : {}),
-            avatar: data.avatar || initialAvatar,
-            avatar_url: data.avatar || initialAvatar,
+            avatar: data.avatar || byUid.avatar || initialAvatar,
+            avatar_url: data.avatar || byUid.avatar || initialAvatar,
             bio: "Welcome to my official creator page! Exclusive posts, videos, and private chats.",
             monthly_price: 1000,
             location: "Nairobi, Kenya",
@@ -150,7 +162,7 @@ export const createUserProfile = async (uid: string, data: any) => {
         // non-fatal if table not configured
       }
 
-      // Announce only once, and only for verified creators created in the last 24h
+      // Announce only once, only for verified creators created in the last 24h, and only with a valid name
       const flagKey = `tgd_new_creator_notified_${uid}`;
       const createdAt = byUid.created_at
         ? new Date(byUid.created_at).getTime()
@@ -158,7 +170,13 @@ export const createUserProfile = async (uid: string, data: any) => {
       const isFresh = Date.now() - createdAt < 24 * 60 * 60 * 1000;
       const alreadyNotified =
         typeof window !== "undefined" && localStorage.getItem(flagKey);
+      const announcementName = resolveCreatorAnnouncementName(
+        effectiveName,
+        data.name,
+        byUid.name,
+      );
       if (
+        announcementName &&
         isFresh &&
         !alreadyNotified &&
         (data.is_verified || data.kyc_status === "verified")
@@ -166,8 +184,8 @@ export const createUserProfile = async (uid: string, data: any) => {
         if (typeof window !== "undefined") localStorage.setItem(flagKey, "1");
         notifySubscribersOfNewCreator(
           uid,
-          data.name || "New Creator",
-          data.avatar,
+          announcementName,
+          data.avatar || byUid.avatar,
         ).catch((err) => {
           console.warn("Could not dispatch new creator notification:", err);
         });
@@ -181,25 +199,100 @@ export const createUserProfile = async (uid: string, data: any) => {
   if (data.email) {
     const { data: byEmail } = await supabase
       .from("users")
-      .select("uid, role")
+      .select("uid, role, name, avatar")
       .eq("email", data.email)
       .maybeSingle();
     if (byEmail) {
-      if (data.role && data.role !== byEmail.role) {
-        await supabase
+      const mergedName =
+        resolveCreatorAnnouncementName(resolvedInputName, byEmail.name) ||
+        resolvedInputName ||
+        byEmail.name;
+      const emailUserUpdates: Record<string, any> = {
+        ...(data.role && data.role !== byEmail.role ? { role: data.role } : {}),
+        ...(mergedName && mergedName !== byEmail.name ? { name: mergedName } : {}),
+        ...(data.avatar ? { avatar: data.avatar } : {}),
+        ...(data.cover_image ? { cover_image: data.cover_image } : {}),
+        ...(data.phone ? { phone: data.phone } : {}),
+        ...(data.gender !== undefined ? { gender: data.gender } : {}),
+        ...(data.gender_description !== undefined
+          ? { gender_description: data.gender_description }
+          : {}),
+        ...(data.dob ? { dob: data.dob } : {}),
+        ...(data.legal_name ? { legal_name: data.legal_name } : {}),
+        ...(data.national_id_number
+          ? { national_id_number: data.national_id_number }
+          : {}),
+        ...(data.kyc_id_url ? { kyc_id_url: data.kyc_id_url } : {}),
+        ...(data.kyc_selfie_url ? { kyc_selfie_url: data.kyc_selfie_url } : {}),
+        ...(data.kyc_status &&
+        ["unverified", "pending", "verified", "rejected"].includes(
+          data.kyc_status,
+        )
+          ? { kyc_status: data.kyc_status }
+          : {}),
+      };
+      if (Object.keys(emailUserUpdates).length > 0) {
+        const { error: emailUpdErr } = await supabase
           .from("users")
-          .update({ role: data.role })
+          .update(emailUserUpdates)
           .eq("uid", byEmail.uid);
+        if (
+          emailUpdErr &&
+          (emailUpdErr.message?.includes("column") ||
+            emailUpdErr.code === "42703" ||
+            emailUpdErr.code === "PGRST204")
+        ) {
+          const coreEmailUpdates: Record<string, any> = {
+            ...(data.role && data.role !== byEmail.role ? { role: data.role } : {}),
+            ...(mergedName && mergedName !== byEmail.name ? { name: mergedName } : {}),
+            ...(data.avatar ? { avatar: data.avatar } : {}),
+            ...(data.phone ? { phone: data.phone } : {}),
+          };
+          if (Object.keys(coreEmailUpdates).length > 0) {
+            await supabase
+              .from("users")
+              .update(coreEmailUpdates)
+              .eq("uid", byEmail.uid);
+          }
+        }
       }
-      return; // Email already has a profile — skip creating duplicate row
+
+      if (data.role === "creator") {
+        try {
+          await supabase.from("creator_profiles").upsert(
+            {
+              user_id: byEmail.uid,
+              ...(mergedName ? { display_name: mergedName } : {}),
+              ...(data.gender !== undefined ? { gender: data.gender } : {}),
+              ...(data.gender_description !== undefined
+                ? { gender_description: data.gender_description }
+                : {}),
+              ...(data.dob !== undefined && data.dob !== null
+                ? { dob: data.dob }
+                : {}),
+              avatar: data.avatar || byEmail.avatar || initialAvatar,
+              avatar_url: data.avatar || byEmail.avatar || initialAvatar,
+              bio: "Welcome to my official creator page! Exclusive posts, videos, and private chats.",
+              monthly_price: 1000,
+              location: "Nairobi, Kenya",
+              cover_image: data.cover_image || "/default-cover.jpg",
+              tags: ["VIP Content", "Direct Chat", "Exclusive Photos"],
+            },
+            { onConflict: "user_id" },
+          );
+        } catch {}
+      }
+      return; // Email already has a profile — updated in place without duplicate row
     }
   }
 
+  const resolvedInsertName = resolvedInputName;
   const insertPayload: Record<string, any> = {
     uid,
-    name: data.name,
+    name: resolvedInsertName,
     email: data.email,
     avatar: initialAvatar,
+    ...(data.cover_image ? { cover_image: data.cover_image } : {}),
     phone: data.phone,
     role: data.role || "subscriber",
     ...(data.gender !== undefined ? { gender: data.gender } : {}),
@@ -239,7 +332,7 @@ export const createUserProfile = async (uid: string, data: any) => {
         }
         await supabase.from("users").insert({
           uid,
-          name: data.name,
+          name: resolvedInsertName,
           email: data.email,
           avatar: initialAvatar,
           phone: data.phone,
@@ -257,7 +350,7 @@ export const createUserProfile = async (uid: string, data: any) => {
       const { error } = await supabase.from("creator_profiles").upsert(
         {
           user_id: uid,
-          display_name: data.name,
+          display_name: resolvedInsertName,
           ...(data.gender !== undefined ? { gender: data.gender } : {}),
           ...(data.gender_description !== undefined
             ? { gender_description: data.gender_description }
@@ -286,10 +379,14 @@ export const createUserProfile = async (uid: string, data: any) => {
       // non-fatal
     }
 
-    if (data.is_verified || data.kyc_status === "verified") {
+    const announcementName = resolveCreatorAnnouncementName(resolvedInsertName);
+    if (
+      announcementName &&
+      (data.is_verified || data.kyc_status === "verified")
+    ) {
       notifySubscribersOfNewCreator(
         uid,
-        data.name || "New Creator",
+        announcementName,
         data.avatar,
       ).catch((err) => {
         console.warn("Could not dispatch new creator notification:", err);
@@ -4454,12 +4551,14 @@ export const getAdminCreators = async () => {
     );
 
     // Auto-sync: Ensure any users identified as creators have role = 'creator' in database
+    // Only sync rows that already have a real non-generic name so DB triggers never emit "New Creator" spam.
     const syncUids = creatorUsers
       .filter(
         (u) =>
           u.role !== "creator" &&
           u.role !== "suspended_creator" &&
-          u.role !== "pending_creator",
+          u.role !== "pending_creator" &&
+          Boolean(resolveCreatorAnnouncementName(u.name)),
       )
       .map((u) => u.uid);
     if (syncUids.length > 0) {
@@ -5258,16 +5357,32 @@ export const approveCreatorApplication = async (
 
   // 5. Broadcast to subscribers/fans that a new creator is live
   try {
-    const { data: u } = await supabase
-      .from("users")
-      .select("name, avatar")
-      .eq("uid", applicantId)
-      .maybeSingle();
-    notifySubscribersOfNewCreator(
-      applicantId,
-      u?.name || (isVip ? "VIP Creator" : "New Creator"),
-      u?.avatar,
-    ).catch(() => {});
+    const [{ data: u }, { data: p }] = await Promise.all([
+      supabase
+        .from("users")
+        .select("name, avatar, email")
+        .eq("uid", applicantId)
+        .maybeSingle(),
+      supabase
+        .from("creator_profiles")
+        .select("display_name, avatar_url, avatar")
+        .eq("user_id", applicantId)
+        .maybeSingle(),
+    ]);
+    const announcementName = resolveCreatorAnnouncementName(
+      u?.name,
+      p?.display_name,
+      existingUser?.name,
+      existingProfile?.display_name,
+      u?.email ? String(u.email).split("@")[0] : null,
+    );
+    if (announcementName) {
+      notifySubscribersOfNewCreator(
+        applicantId,
+        announcementName,
+        u?.avatar || p?.avatar_url || p?.avatar,
+      ).catch(() => {});
+    }
   } catch {}
 
   return true;
@@ -5513,11 +5628,18 @@ export const updateCreatorStatus = async (
         }
       }
 
-      notifySubscribersOfNewCreator(
-        creatorId,
-        user?.name || "Verified Creator",
-        user?.avatar,
-      ).catch(() => {});
+      const announcementName = resolveCreatorAnnouncementName(
+        user?.name,
+        profile?.display_name,
+        user?.email ? String(user.email).split("@")[0] : null,
+      );
+      if (announcementName) {
+        notifySubscribersOfNewCreator(
+          creatorId,
+          announcementName,
+          user?.avatar || profile?.avatar_url || profile?.avatar,
+        ).catch(() => {});
+      }
     } catch (e) {
       console.warn("Notice updating approved creator verification state:", e);
     }
@@ -7304,6 +7426,42 @@ export const notifySubscribersOfNewCreator = async (
   creatorName: string,
   creatorAvatar?: string | null,
 ) => {
+  let resolvedName = resolveCreatorAnnouncementName(creatorName);
+  let resolvedAvatar = creatorAvatar || undefined;
+
+  if (!resolvedName || !resolvedAvatar) {
+    try {
+      const [{ data: u }, { data: p }] = await Promise.all([
+        supabase
+          .from("users")
+          .select("name, email, avatar")
+          .eq("uid", creatorId)
+          .maybeSingle(),
+        supabase
+          .from("creator_profiles")
+          .select("display_name, avatar_url, avatar")
+          .eq("user_id", creatorId)
+          .maybeSingle(),
+      ]);
+
+      if (!resolvedName) {
+        resolvedName = resolveCreatorAnnouncementName(
+          u?.name,
+          p?.display_name,
+          u?.email ? String(u.email).split("@")[0] : null,
+        );
+      }
+      if (!resolvedAvatar) {
+        resolvedAvatar = u?.avatar || p?.avatar_url || p?.avatar || undefined;
+      }
+    } catch {}
+  }
+
+  // Never broadcast a nameless or generic placeholder creator alert
+  if (!resolvedName) {
+    return;
+  }
+
   const fanIds = new Set<string>();
 
   // 1. Fetch all subscriber users from Supabase
@@ -7330,60 +7488,64 @@ export const notifySubscribersOfNewCreator = async (
     console.warn("Error fetching users for new creator notification:", err);
   }
 
-  // 2. Discover local subscribers/fans from LocalStorage
-  if (typeof window !== "undefined") {
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith("tgd_notifications_")) {
-          const uid = key.replace("tgd_notifications_", "");
-          if (uid && uid !== creatorId && uid !== "admin") {
-            fanIds.add(uid);
-          }
-        }
-      }
+  const targetLink = `/creator/${creatorId}`;
 
-      // Also check current logged-in user if different from the new creator
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && (key.startsWith("sb-") || key.includes("auth-token"))) {
-          const session = JSON.parse(localStorage.getItem(key) || "{}");
-          const uid = session?.user?.id;
-          if (uid && uid !== creatorId && uid !== "admin") {
-            fanIds.add(uid);
-          }
-        }
+  // 2. Deduplicate against existing notifications in Supabase so each subscriber is notified once per creator
+  if (fanIds.size > 0) {
+    try {
+      const { data: existingCreatorNotifs } = await supabase
+        .from("notifications")
+        .select("user_id")
+        .eq("link", targetLink);
+      if (Array.isArray(existingCreatorNotifs)) {
+        existingCreatorNotifs.forEach((row: any) => {
+          if (row?.user_id) fanIds.delete(row.user_id);
+        });
       }
     } catch {}
   }
 
-  const title = `New Creator Joined: ${creatorName}! ✨`;
-  const message = `${creatorName} has just joined The Gents DollHouse. Discover their profile, explore exclusive media, and subscribe!`;
+  const title = `New Creator Joined: ${resolvedName}! ✨`;
+  const message = `${resolvedName} has just joined The Gents DollHouse. Discover their profile, explore exclusive media, and subscribe!`;
 
-  // Dispatch batch notification to all fans
-  await createNotificationsBatch(Array.from(fanIds), {
-    title,
-    message,
-    type: "creator",
-    link: `/creator/${creatorId}`,
-    action_label: "View Profile",
-    action_url: `/creator/${creatorId}`,
-    avatar: creatorAvatar || undefined,
-    badge: "New Creator",
-  });
-
-  // Dispatch notification to Platform Admins
-  try {
-    await notifyAdmins({
-      title: `New Creator Joined Platform! 🎉`,
-      message: `${creatorName} just registered on The Gents DollHouse. Review their creator account and compliance status.`,
-      link: "/admin/creators",
-      action_label: "Manage Creators",
-      action_url: "/admin/creators",
-      badge: "New Creator",
-      avatar: creatorAvatar || undefined,
+  // Dispatch batch notification to remaining un-notified fans
+  if (fanIds.size > 0) {
+    await createNotificationsBatch(Array.from(fanIds), {
+      title,
+      message,
       type: "creator",
+      link: targetLink,
+      action_label: "View Profile",
+      action_url: targetLink,
+      avatar: resolvedAvatar,
+      badge: "New Creator",
     });
+  }
+
+  // Dispatch notification to Platform Admins (deduplicated within 24h)
+  try {
+    const dayAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { data: existingAdminNotifs } = await supabase
+      .from("notifications")
+      .select("id")
+      .eq("user_id", "admin")
+      .eq("link", "/admin/creators")
+      .ilike("message", `%${resolvedName}%`)
+      .gte("created_at", dayAgoIso)
+      .limit(1);
+
+    if (!existingAdminNotifs || existingAdminNotifs.length === 0) {
+      await notifyAdmins({
+        title: `New Creator Joined Platform! 🎉`,
+        message: `${resolvedName} just registered on The Gents DollHouse. Review their creator account and compliance status.`,
+        link: "/admin/creators",
+        action_label: "Manage Creators",
+        action_url: "/admin/creators",
+        badge: "New Creator",
+        avatar: resolvedAvatar,
+        type: "creator",
+      });
+    }
   } catch (err) {
     console.warn("Failed to notify admins of new creator:", err);
   }
@@ -7449,32 +7611,8 @@ export const getUserNotifications = async (
     }
   } catch {}
 
-  // Deduplicate
-  const seen = new Set<string>();
-  const merged: NotificationItem[] = [];
-
-  for (const item of [...localItems, ...remoteItems]) {
-    if (
-      item.id &&
-      (item.id.startsWith("welcome-") ||
-        item.id.startsWith("mock-") ||
-        item.id.startsWith("notif-"))
-    ) {
-      continue;
-    }
-    const dedupKey = item.id || `${item.title}-${item.message}`;
-    if (!seen.has(dedupKey)) {
-      seen.add(dedupKey);
-      merged.push(item);
-    }
-  }
-
-  merged.sort(
-    (a, b) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-  );
-
-  return merged;
+  // Deduplicate by ID & semantically (filtering legacy mocks and nameless "New Creator" spam)
+  return deduplicateNotifications([...localItems, ...remoteItems]);
 };
 
 export const markNotificationAsRead = async (

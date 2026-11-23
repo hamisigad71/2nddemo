@@ -59,8 +59,8 @@ const AdminEscorts = () => {
 
         // Notify subscribers, fans and admin about the verified creator
         try {
-          const { data: u } = await supabase.from('users').select('name, avatar').eq('uid', creatorId).single();
-          notifySubscribersOfNewCreator(creatorId, u?.name || 'Verified Creator', u?.avatar).catch(() => {});
+          const { data: u } = await supabase.from('users').select('name, avatar').eq('uid', creatorId).maybeSingle();
+          notifySubscribersOfNewCreator(creatorId, u?.name || '', u?.avatar).catch(() => {});
         } catch {}
       }
 

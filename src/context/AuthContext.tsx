@@ -340,7 +340,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       if (data.user && !isExistingUser) {
         const userAvatar = extraData?.avatar || extraData?.avatar_url || extraData?.picture || null;
-        await createUserProfile(data.user.id, {
+        const profilePromise = createUserProfile(data.user.id, {
           name,
           email,
           phone,
@@ -348,6 +348,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           avatar: userAvatar,
           ...(extraData || {})
         });
+        if (hasSession) {
+          await profilePromise;
+        } else {
+          // Email/OTP confirmation is still pending (browser is still anon);
+          // handle_new_auth_user persists metadata server-side and handleVerifyOtp flushes updates.
+          await profilePromise.catch((profileErr) => {
+            console.warn('Deferred profile sync until email confirmation:', profileErr);
+          });
+        }
 
         if (userAvatar && typeof window !== 'undefined') {
           try {

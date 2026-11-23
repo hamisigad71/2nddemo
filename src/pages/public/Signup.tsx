@@ -298,11 +298,15 @@ const Signup = () => {
         if (selfieUploaded) uploadedSelfieUrl = selfieUploaded;
       }
 
-      if (uploadedAvatarUrl) {
-        try {
+      try {
+        if (uploadedAvatarUrl) {
           localStorage.setItem('pending_signup_avatar', uploadedAvatarUrl);
-        } catch {}
-      }
+        }
+        if (uploadedCoverUrl) {
+          localStorage.setItem('pending_signup_cover', uploadedCoverUrl);
+        }
+        localStorage.setItem('pending_signup_username', cleanUsername);
+      } catch {}
 
       const result: any = await signUpWithEmail(
         cleanEmail, 
@@ -335,27 +339,34 @@ const Signup = () => {
       }
 
       const uid = result?.id || result?.uid || result?.user?.id || user?.id;
+      const hasActiveSession = Boolean(result?.hasSession || result?.session);
       if (accountType === 'creator' && !uid) {
         throw new Error('Your creator account could not be completed. Please try again.');
       }
 
       if (uid && uploadedAvatarUrl) {
         try {
-          await supabase.from('users').update({
-            avatar: uploadedAvatarUrl,
-            avatar_url: uploadedAvatarUrl,
-            ...(accountType === 'creator' && uploadedCoverUrl ? { cover_image: uploadedCoverUrl } : {})
-          }).eq('uid', uid);
-
-          if (accountType === 'creator') {
-            const { error: profileError } = await supabase.from('creator_profiles').upsert({
-              user_id: uid,
+          if (hasActiveSession) {
+            await supabase.from('users').update({
+              name: cleanUsername,
               avatar: uploadedAvatarUrl,
               avatar_url: uploadedAvatarUrl,
-              cover_image: uploadedCoverUrl
-            }, { onConflict: 'user_id' });
-            if (profileError) throw profileError;
+              ...(accountType === 'creator' && uploadedCoverUrl ? { cover_image: uploadedCoverUrl } : {})
+            }).eq('uid', uid);
 
+            if (accountType === 'creator') {
+              const { error: profileError } = await supabase.from('creator_profiles').upsert({
+                user_id: uid,
+                display_name: cleanUsername,
+                avatar: uploadedAvatarUrl,
+                avatar_url: uploadedAvatarUrl,
+                cover_image: uploadedCoverUrl
+              }, { onConflict: 'user_id' });
+              if (profileError) throw profileError;
+            }
+          }
+
+          if (accountType === 'creator') {
             const local = getStoredCreatorProfile(uid) || {};
             localStorage.setItem(`tgd_creator_profile_${uid}`, JSON.stringify({
               ...local,
@@ -363,18 +374,21 @@ const Signup = () => {
               avatar_url: uploadedAvatarUrl,
               cover_image: uploadedCoverUrl,
               name: cleanUsername,
+              display_name: cleanUsername,
               dob,
               gender,
               gender_description: gender === 'self_describe' ? genderDescription.trim() : null,
             }));
           }
 
-          localStorage.setItem('pending_signup_cover', uploadedCoverUrl);
+          if (uploadedCoverUrl) {
+            localStorage.setItem('pending_signup_cover', uploadedCoverUrl);
+          }
           localStorage.setItem(`tgd_user_avatar_${uid}`, uploadedAvatarUrl);
           window.dispatchEvent(new CustomEvent('profile_updated', { detail: { avatar: uploadedAvatarUrl, cover_image: uploadedCoverUrl, name: cleanUsername } }));
         } catch (avatarSyncErr) {
           console.error('Required creator image sync failed:', avatarSyncErr);
-          if (accountType === 'creator') {
+          if (accountType === 'creator' && hasActiveSession) {
             throw new Error('Your account may have been created, but the profile and cover photos could not be saved. Please sign in and try again.');
           }
         }
@@ -383,21 +397,26 @@ const Signup = () => {
       if (accountType === 'creator') {
         if (uid) {
           try {
-            await supabase.from('users').update({
-              ...(legalName ? { legal_name: legalName.trim() } : {}),
-              ...(nationalId ? { national_id_number: nationalId.trim() } : {}),
-              dob: dob,
-              gender,
-              gender_description: gender === 'self_describe' ? genderDescription.trim() : null,
-              ...(uploadedIdUrl ? { kyc_id_url: uploadedIdUrl } : {}),
-              ...(uploadedSelfieUrl ? { kyc_selfie_url: uploadedSelfieUrl } : {}),
-              kyc_status: uploadedIdUrl && uploadedSelfieUrl ? 'pending' : 'unverified'
-            }).eq('uid', uid);
+            if (hasActiveSession) {
+              await supabase.from('users').update({
+                name: cleanUsername,
+                ...(legalName ? { legal_name: legalName.trim() } : {}),
+                ...(nationalId ? { national_id_number: nationalId.trim() } : {}),
+                dob: dob,
+                gender,
+                gender_description: gender === 'self_describe' ? genderDescription.trim() : null,
+                ...(uploadedIdUrl ? { kyc_id_url: uploadedIdUrl } : {}),
+                ...(uploadedSelfieUrl ? { kyc_selfie_url: uploadedSelfieUrl } : {}),
+                kyc_status: uploadedIdUrl && uploadedSelfieUrl ? 'pending' : 'unverified'
+              }).eq('uid', uid);
+            }
 
             const local = getStoredCreatorProfile(uid) || {};
             localStorage.setItem(`tgd_creator_profile_${uid}`, JSON.stringify({
               ...local,
               payout_kyc_required: true,
+              name: cleanUsername,
+              display_name: cleanUsername,
               legalName: legalName.trim(),
               nationalId: nationalId.trim(),
               dob: dob,
@@ -623,33 +642,51 @@ const Signup = () => {
       setLoading(true);
       const verifiedUser: any = await verifyOtp(email, cleanToken);
 
-      // Flush pending signup avatar if available
+      const vUid = verifiedUser?.id || verifiedUser?.uid || user?.id;
+      const pendingUsername = (
+        localStorage.getItem('pending_signup_username') ||
+        username.replace(/^@+/, '').trim().toLowerCase() ||
+        verifiedUser?.user_metadata?.name ||
+        email.split('@')[0] ||
+        ''
+      ).trim();
+
+      // Flush pending signup avatar & username if available
       try {
         const pendingAvatar = localStorage.getItem('pending_signup_avatar');
-        const vUid = verifiedUser?.id || verifiedUser?.uid || user?.id;
-        if (pendingAvatar && vUid) {
+        if (vUid && (pendingAvatar || pendingUsername)) {
           await supabase.from('users').update({
-            avatar: pendingAvatar
+            role: accountType,
+            ...(pendingUsername ? { name: pendingUsername } : {}),
+            ...(pendingAvatar ? { avatar: pendingAvatar } : {}),
           }).eq('uid', vUid);
 
           if (accountType === 'creator') {
             await supabase.from('creator_profiles').upsert({
               user_id: vUid,
-              avatar: pendingAvatar,
-              avatar_url: pendingAvatar
+              ...(pendingUsername ? { display_name: pendingUsername } : {}),
+              ...(pendingAvatar ? { avatar: pendingAvatar, avatar_url: pendingAvatar } : {}),
             }, { onConflict: 'user_id' });
 
             const local = getStoredCreatorProfile(vUid) || {};
             localStorage.setItem(`tgd_creator_profile_${vUid}`, JSON.stringify({
               ...local,
-              avatar: pendingAvatar,
-              avatar_url: pendingAvatar
+              ...(pendingUsername ? { name: pendingUsername, display_name: pendingUsername } : {}),
+              ...(pendingAvatar ? { avatar: pendingAvatar, avatar_url: pendingAvatar } : {}),
             }));
           }
 
-          localStorage.setItem(`tgd_user_avatar_${vUid}`, pendingAvatar);
-          window.dispatchEvent(new CustomEvent('profile_updated', { detail: { avatar: pendingAvatar } }));
+          if (pendingAvatar) {
+            localStorage.setItem(`tgd_user_avatar_${vUid}`, pendingAvatar);
+          }
+          window.dispatchEvent(new CustomEvent('profile_updated', {
+            detail: {
+              ...(pendingAvatar ? { avatar: pendingAvatar } : {}),
+              ...(pendingUsername ? { name: pendingUsername } : {}),
+            }
+          }));
           localStorage.removeItem('pending_signup_avatar');
+          localStorage.removeItem('pending_signup_username');
         }
       } catch (avErr) {
         console.warn('Could not flush pending avatar after OTP:', avErr);
@@ -658,16 +695,18 @@ const Signup = () => {
       // Ensure the required cover is attached after email confirmation as well.
       try {
         const pendingCover = localStorage.getItem('pending_signup_cover');
-        const verifiedId = verifiedUser?.id || verifiedUser?.uid || user?.id;
+        const verifiedId = vUid;
         if (accountType === 'creator' && pendingCover && verifiedId) {
           const { error: coverError } = await supabase.from('creator_profiles').upsert({
             user_id: verifiedId,
+            ...(pendingUsername ? { display_name: pendingUsername } : {}),
             cover_image: pendingCover
           }, { onConflict: 'user_id' });
           if (coverError) throw coverError;
           const local = getStoredCreatorProfile(verifiedId) || {};
           localStorage.setItem(`tgd_creator_profile_${verifiedId}`, JSON.stringify({
             ...local,
+            ...(pendingUsername ? { name: pendingUsername, display_name: pendingUsername } : {}),
             cover_image: pendingCover
           }));
           localStorage.removeItem('pending_signup_cover');
@@ -683,9 +722,10 @@ const Signup = () => {
         const pendingKycRaw = localStorage.getItem('pending_creator_kyc');
         if (pendingKycRaw) {
           const kyc = JSON.parse(pendingKycRaw);
-          const vUid = verifiedUser?.id || verifiedUser?.uid || user?.id;
           if (vUid) {
             await supabase.from('users').update({
+              role: accountType,
+              ...(pendingUsername ? { name: pendingUsername } : {}),
               legal_name: kyc.legalName,
               national_id_number: kyc.nationalId,
               dob: kyc.dob,
@@ -697,6 +737,7 @@ const Signup = () => {
             const local = getStoredCreatorProfile(vUid) || {};
             localStorage.setItem(`tgd_creator_profile_${vUid}`, JSON.stringify({
               ...local,
+              ...(pendingUsername ? { name: pendingUsername, display_name: pendingUsername } : {}),
               legalName: kyc.legalName,
               nationalId: kyc.nationalId,
               dob: kyc.dob,
