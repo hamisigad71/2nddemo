@@ -531,10 +531,11 @@ const EditProfile = () => {
         userUpdatePayload.kyc_status = "pending";
       }
 
-      let { error: userError } = await supabase
+      let { data: updatedUserRows, error: userError } = await supabase
         .from("users")
         .update(userUpdatePayload)
-        .eq("uid", user.id);
+        .eq("uid", user.id)
+        .select("uid");
 
       // If database trigger restricts modifying kyc_status directly on users table,
       // update details and document URLs without kyc_status to avoid unhandled exceptions
@@ -543,9 +544,37 @@ const EditProfile = () => {
         const retry = await supabase
           .from("users")
           .update(userUpdatePayload)
-          .eq("uid", user.id);
+          .eq("uid", user.id)
+          .select("uid");
         if (!retry.error) {
           userError = null;
+          updatedUserRows = retry.data;
+        }
+      }
+
+      // If no row matched uid = user.id (e.g., missing/mismatched users row), upsert so KYC is never lost silently
+      if (!userError && Array.isArray(updatedUserRows) && updatedUserRows.length === 0) {
+        const fallbackName =
+          profileData.displayName?.trim() ||
+          user.user_metadata?.name ||
+          user.email?.split("@")[0] ||
+          "Creator";
+        const upsertRes = await supabase
+          .from("users")
+          .upsert(
+            {
+              uid: user.id,
+              email: user.email || null,
+              name: fallbackName,
+              role: "creator",
+              status: "active",
+              ...userUpdatePayload,
+            },
+            { onConflict: "uid" },
+          )
+          .select("uid");
+        if (upsertRes.error) {
+          userError = upsertRes.error;
         }
       }
 
@@ -554,24 +583,30 @@ const EditProfile = () => {
       try {
         await supabase
           .from("creator_profiles")
-          .update({
-            kyc_status: targetKycStatus,
-            kyc_id_url: idPath,
-            kyc_selfie_url: selfiePath,
-            legal_name: kycData.legalName.trim(),
-            national_id_number: kycData.nationalId.trim(),
-            dob: kycData.dob,
-            ...(profileData.gender
-              ? {
-                  gender: profileData.gender,
-                  gender_description:
-                    profileData.gender === "self_describe"
-                      ? profileData.genderDescription.trim()
-                      : null,
-                }
-              : {}),
-          })
-          .eq("user_id", user.id);
+          .upsert(
+            {
+              user_id: user.id,
+              ...(profileData.displayName?.trim()
+                ? { display_name: profileData.displayName.trim() }
+                : {}),
+              kyc_status: targetKycStatus,
+              kyc_id_url: idPath,
+              kyc_selfie_url: selfiePath,
+              legal_name: kycData.legalName.trim(),
+              national_id_number: kycData.nationalId.trim(),
+              dob: kycData.dob,
+              ...(profileData.gender
+                ? {
+                    gender: profileData.gender,
+                    gender_description:
+                      profileData.gender === "self_describe"
+                        ? profileData.genderDescription.trim()
+                        : null,
+                  }
+                : {}),
+            },
+            { onConflict: "user_id" },
+          );
       } catch {}
 
       // Cache locally

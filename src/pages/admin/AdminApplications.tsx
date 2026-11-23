@@ -78,6 +78,7 @@ const ApplicationDocThumb = ({
 const AdminApplications = () => {
   const [applications, setApplications] = useState<CreatorApplicationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState<'all' | 'ready' | 'incomplete' | 'rejected'>('all');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -93,10 +94,12 @@ const AdminApplications = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const data = await getAdminApplications();
+      setLoadError(null);
+      const data = await getAdminApplications({ throwOnError: true });
       setApplications(data);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load applications:', err);
+      setLoadError(err?.message || 'Could not load creator applications from Supabase.');
       toast.error('Failed to load creator applications.');
     } finally {
       setLoading(false);
@@ -320,6 +323,22 @@ const AdminApplications = () => {
           <div className="py-24 flex flex-col items-center justify-center gap-3">
             <Loader2 className="w-8 h-8 text-red-500 animate-spin" />
             <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Loading Applications...</p>
+          </div>
+        ) : loadError ? (
+          <div className="bg-card border border-red-200 dark:border-red-500/30 rounded-3xl p-10 text-center flex flex-col items-center justify-center shadow-sm">
+            <div className="w-14 h-14 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 flex items-center justify-center text-red-600 dark:text-red-400 mb-4">
+              <AlertTriangle className="w-7 h-7" />
+            </div>
+            <h3 className="text-base font-black text-foreground">Failed to Load Applications</h3>
+            <p className="text-xs text-muted-foreground max-w-md mt-1">{loadError}</p>
+            <button
+              type="button"
+              onClick={loadData}
+              className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Retry
+            </button>
           </div>
         ) : filteredApps.length === 0 ? (
           <div className="bg-card border border-border rounded-3xl p-12 text-center flex flex-col items-center justify-center shadow-sm">

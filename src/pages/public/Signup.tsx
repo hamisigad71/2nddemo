@@ -328,7 +328,7 @@ const Signup = () => {
           gender_description: gender === 'self_describe' ? genderDescription.trim() : null,
           kyc_id_url: uploadedIdUrl?.startsWith('http') ? uploadedIdUrl : null,
           kyc_selfie_url: uploadedSelfieUrl?.startsWith('http') ? uploadedSelfieUrl : null,
-          kyc_status: accountType === 'creator' ? 'pending' : 'unverified'
+          kyc_status: (accountType === 'creator' && uploadedIdUrl?.startsWith('http') && uploadedSelfieUrl?.startsWith('http')) ? 'pending' : 'unverified'
         }
       );
       

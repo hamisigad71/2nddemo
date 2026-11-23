@@ -79,7 +79,12 @@ const AdminUsers = () => {
   const fetchPending = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('users').select('*');
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .or('kyc_status.eq.pending,kyc_id_url.not.is.null,kyc_selfie_url.not.is.null')
+        .order('created_at', { ascending: false, nullsFirst: false })
+        .limit(500);
       if (error) throw error;
       const users = (data || []).filter((u: any) =>
         u.kyc_status === 'pending' ||

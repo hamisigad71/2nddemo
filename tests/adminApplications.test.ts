@@ -1,6 +1,7 @@
 // @ts-expect-error Node.js test types are not configured in this project.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { mergeAdminApplicationRecords } from '../src/lib/adminApplications';
 
 describe('Admin Creator Applications & VIP Approval', () => {
   it('correctly categorizes an application as ready for review when both ID and selfie exist', () => {
@@ -96,3 +97,101 @@ describe('Admin Creator Applications & VIP Approval', () => {
   });
 });
 
+describe('mergeAdminApplicationRecords', () => {
+  it('includes pending users rows and merges national_id_number and cover_image from creator_profiles', () => {
+    const map = mergeAdminApplicationRecords(
+      [
+        {
+          uid: 'creator-1',
+          name: 'Videlis',
+          email: 'videlis@example.com',
+          role: 'creator',
+          kyc_status: 'pending',
+          kyc_id_url: 'creator-1/id.jpg',
+          kyc_selfie_url: 'creator-1/selfie.jpg',
+          created_at: '2026-11-20T10:00:00Z',
+        },
+      ],
+      [
+        {
+          user_id: 'creator-1',
+          display_name: 'Videlis Official',
+          national_id_number: '33445566',
+          cover_image: 'https://cdn.example.com/cover.jpg',
+          kyc_status: 'pending',
+        },
+      ],
+    );
+
+    assert.equal(map.size, 1);
+    const app = map.get('creator-1');
+    assert.ok(app);
+    assert.equal(app.name, 'Videlis');
+    assert.equal(app.kycStatus, 'pending');
+    assert.equal(app.nationalId, '33445566');
+    assert.equal(app.coverImage, 'https://cdn.example.com/cover.jpg');
+  });
+
+  it('includes pending creator_profiles rows even if users.kyc_status stayed unverified or users row is missing', () => {
+    const map = mergeAdminApplicationRecords(
+      [
+        {
+          uid: 'creator-2',
+          name: 'Amani',
+          email: 'amani@example.com',
+          role: 'creator',
+          kyc_status: 'unverified',
+        },
+      ],
+      [
+        {
+          user_id: 'creator-2',
+          display_name: 'Amani',
+          kyc_status: 'pending',
+          kyc_id_url: 'creator-2/id.jpg',
+          kyc_selfie_url: 'creator-2/selfie.jpg',
+        },
+        {
+          user_id: 'creator-3',
+          display_name: 'Zuri',
+          kyc_status: 'pending',
+          legal_name: 'Zuri Wanjiku',
+          national_id_number: '44556677',
+          kyc_id_url: 'creator-3/id.jpg',
+          kyc_selfie_url: 'creator-3/selfie.jpg',
+        },
+      ],
+    );
+
+    assert.equal(map.size, 2);
+    assert.equal(map.get('creator-2')?.kycStatus, 'pending');
+    assert.equal(map.get('creator-3')?.name, 'Zuri');
+    assert.equal(map.get('creator-3')?.nationalId, '44556677');
+  });
+
+  it('excludes verified accounts and retains rejected accounts for the resubmission tab', () => {
+    const map = mergeAdminApplicationRecords(
+      [
+        {
+          uid: 'verified-1',
+          name: 'Approved Creator',
+          role: 'creator',
+          kyc_status: 'verified',
+          kyc_id_url: 'verified-1/id.jpg',
+          kyc_selfie_url: 'verified-1/selfie.jpg',
+        },
+        {
+          uid: 'rejected-1',
+          name: 'Needs Resubmit',
+          role: 'creator',
+          kyc_status: 'rejected',
+        },
+      ],
+      [],
+    );
+
+    assert.equal(map.has('verified-1'), false);
+    assert.equal(map.has('rejected-1'), true);
+    assert.equal(map.get('rejected-1')?.kycStatus, 'rejected');
+  });
+});

@@ -33,6 +33,7 @@ import {
   buildTransactionPaymentNotification,
   getPaymentMethodLabel,
 } from "./paymentNotifications";
+import { mergeAdminApplicationRecords } from "./adminApplications";
 import {
   resolveCreatorAnnouncementName,
   deduplicateNotifications,
@@ -4972,70 +4973,71 @@ export const resolveStorageDocUrl = async (
   }
 };
 
-export const getAdminApplications = async (): Promise<
-  CreatorApplicationItem[]
-> => {
+export const getAdminApplications = async (options?: {
+  throwOnError?: boolean;
+}): Promise<CreatorApplicationItem[]> => {
   try {
-    const [usersRes, profilesRes] = await Promise.all([
+    const USER_KYC_COLUMNS =
+      "uid, name, email, phone, legal_name, national_id_number, dob, avatar, avatar_url, cover_image, bio, role, status, kyc_status, kyc_id_url, kyc_selfie_url, created_at";
+    const USER_KYC_FILTER =
+      "kyc_status.eq.pending,kyc_status.eq.rejected,role.eq.pending_creator,kyc_id_url.not.is.null,kyc_selfie_url.not.is.null";
+    const PROFILE_KYC_FILTER =
+      "kyc_status.eq.pending,kyc_status.eq.rejected,kyc_id_url.not.is.null,kyc_selfie_url.not.is.null";
+
+    const [initialUsersRes, profilesRes] = await Promise.all([
       supabase
         .from("users")
+        .select(USER_KYC_COLUMNS)
+        .or(USER_KYC_FILTER)
+        .order("created_at", { ascending: false, nullsFirst: false })
+        .limit(500),
+      supabase
+        .from("creator_profiles")
         .select("*")
-        .order("created_at", { ascending: false }),
-      supabase.from("creator_profiles").select("*"),
+        .or(PROFILE_KYC_FILTER)
+        .limit(500),
     ]);
 
-    const users = usersRes.data;
-    const usersErr = usersRes.error;
-    const profiles = profilesRes.data;
+    let users: any[] = initialUsersRes.data || [];
+    let usersErr = initialUsersRes.error;
+
+    if (usersErr) {
+      const fallbackRes = await supabase
+        .from("users")
+        .select("*")
+        .or(USER_KYC_FILTER)
+        .limit(500);
+      if (!fallbackRes.error) {
+        users = fallbackRes.data || [];
+        usersErr = null;
+      }
+    }
 
     if (usersErr) throw usersErr;
 
-    const profileMap = new Map<string, any>();
-    if (Array.isArray(profiles)) {
-      profiles.forEach((p: any) => {
-        if (p?.user_id) profileMap.set(p.user_id, p);
-      });
-    }
+    const profiles: any[] = profilesRes.data || [];
 
-    const applicationMap = new Map<string, any>();
+    // Hydrate any missing users for pending creator_profiles, and vice versa
+    const userIdSet = new Set(users.map((u: any) => u?.uid || u?.id).filter(Boolean));
+    const profileIdSet = new Set(profiles.map((p: any) => p?.user_id).filter(Boolean));
 
-    // 1. Process DB users
-    (users || []).forEach((u: any) => {
-      const p = profileMap.get(u.uid || u.id);
-      const isPendingKyc =
-        u.kyc_status === "pending" || p?.kyc_status === "pending";
-      const isPendingRole = u.role === "pending_creator";
-      const hasIdOrSelfie = Boolean(
-        u.kyc_id_url || u.kyc_selfie_url || p?.kyc_id_url || p?.kyc_selfie_url,
-      );
-      const isUnverified =
-        u.kyc_status !== "verified" && p?.kyc_status !== "verified";
+    const missingUserIds = Array.from(profileIdSet).filter((id) => !userIdSet.has(id));
+    const missingProfileIds = Array.from(userIdSet).filter((id) => !profileIdSet.has(id));
 
-      if (isPendingKyc || isPendingRole || (hasIdOrSelfie && isUnverified)) {
-        const uid = u.uid || u.id;
-        applicationMap.set(uid, {
-          id: uid,
-          uid,
-          name: u.name || p?.display_name || "Creator Applicant",
-          email: u.email,
-          phone: u.phone,
-          legalName: u.legal_name || p?.legal_name || "",
-          nationalId: u.national_id_number || p?.national_id || "",
-          dob: u.dob || p?.dob || "",
-          avatar: u.avatar || p?.avatar_url,
-          coverImage: u.cover_image || p?.cover_url,
-          bio: u.bio || p?.bio || "",
-          role: u.role || "pending_creator",
-          status: u.status || "pending",
-          kycStatus: (u.kyc_status || p?.kyc_status || "pending") as any,
-          idDocUrl: u.kyc_id_url || p?.kyc_id_url || null,
-          selfieUrl: u.kyc_selfie_url || p?.kyc_selfie_url || null,
-          createdAt: u.created_at || new Date().toISOString(),
-          category: p?.category || p?.niche || "Digital Creator",
-          isVip: Boolean(p?.is_featured || p?.niche === "VIP Creator"),
-        });
-      }
-    });
+    const [extraUsersRes, extraProfilesRes] = await Promise.all([
+      missingUserIds.length > 0
+        ? supabase.from("users").select(USER_KYC_COLUMNS).in("uid", missingUserIds)
+        : Promise.resolve({ data: [], error: null }),
+      missingProfileIds.length > 0
+        ? supabase.from("creator_profiles").select("*").in("user_id", missingProfileIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    const allUsers = [...users, ...(extraUsersRes.data || [])];
+    const allProfiles = [...profiles, ...(extraProfilesRes.data || [])];
+
+    // 1. Merge DB users and creator_profiles (union of both tables)
+    const applicationMap = mergeAdminApplicationRecords(allUsers, allProfiles);
 
     // 2. Merge local storage backups (tgd_creator_profile_* and pending_creator_kyc)
     if (typeof window !== "undefined") {
@@ -5174,6 +5176,7 @@ export const getAdminApplications = async (): Promise<
     return resolvedList;
   } catch (err) {
     console.error("getAdminApplications error:", err);
+    if (options?.throwOnError) throw err;
     return [];
   }
 };
