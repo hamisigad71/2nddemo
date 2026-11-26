@@ -35,6 +35,11 @@ import {
 } from "./paymentNotifications";
 import { mergeAdminApplicationRecords } from "./adminApplications";
 import {
+  extractCreatorConversationPartnerIds,
+  extractUserConversationPartnerIds,
+  sortConversationsByRecent,
+} from "./chatConversations";
+import {
   resolveCreatorAnnouncementName,
   deduplicateNotifications,
 } from "./creatorNotifications";
@@ -7871,6 +7876,7 @@ export const sendChatMessage = async (params: {
   };
 
   // 1. Persist to Supabase if available
+  let persistedToSupabase = false;
   try {
     const { data, error } = await supabase
       .from("messages")
@@ -7889,11 +7895,16 @@ export const sendChatMessage = async (params: {
       .select()
       .maybeSingle();
 
-    if (!error && data?.id) {
-      newMsg.id = data.id;
+    if (!error) {
+      persistedToSupabase = true;
+      if (data?.id) {
+        newMsg.id = data.id;
+      }
+    } else {
+      console.warn("Supabase message insert failed:", error.message);
     }
   } catch (err) {
-    // Non-fatal, local fallback keeps real-time chatting functional
+    console.warn("Supabase message insert exception:", err);
   }
 
   // 2. Persist to LocalStorage for reliable local fallback
@@ -7912,9 +7923,14 @@ export const sendChatMessage = async (params: {
     );
   }
 
-  // 4. Notify recipient of incoming message
+  // 4. Notify recipient ONLY when the message actually persisted to Supabase
+  //    (prevents ghost "New Message" alerts when the message never reached the DB)
   try {
-    if (newMsg.receiver_id && newMsg.receiver_id !== newMsg.sender_id) {
+    if (
+      persistedToSupabase &&
+      newMsg.receiver_id &&
+      newMsg.receiver_id !== newMsg.sender_id
+    ) {
       let senderName =
         newMsg.sender_role === "creator" ? "Creator" : "Subscriber";
       let senderAvatar: string | undefined = undefined;
@@ -7936,7 +7952,7 @@ export const sendChatMessage = async (params: {
 
       const chatLink =
         newMsg.sender_role === "creator"
-          ? "/user/messages"
+          ? `/user/messages?creator=${newMsg.creator_id}`
           : `/messages?fan=${newMsg.sender_id}`;
 
       await createNotification(newMsg.receiver_id, {
@@ -8331,6 +8347,46 @@ export const getUserChatConversations = async (
     }
   } catch {}
 
+  // 1B. Discover creators who have exchanged messages with this user in Supabase
+  try {
+    const cleanUserId = (userId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+    if (cleanUserId) {
+      const { data: msgRows } = await supabase
+        .from("messages")
+        .select("sender_id, receiver_id, creator_id, content, is_ppv, created_at")
+        .or(`sender_id.eq.${cleanUserId},receiver_id.eq.${cleanUserId}`)
+        .order("created_at", { ascending: false })
+        .limit(500);
+
+      const partnerIds = extractUserConversationPartnerIds(
+        cleanUserId,
+        msgRows || [],
+      );
+      for (const creatorId of partnerIds) {
+        if (!conversationsMap.has(creatorId)) {
+          const profile = await getCreatorProfile(creatorId);
+          const pAny = profile as any;
+          const sub = await checkUserSubscription(userId, creatorId);
+          conversationsMap.set(creatorId, {
+            id: creatorId,
+            name: profile?.name || "Creator",
+            avatar: resolveUserAvatar(profile?.avatar, profile?.name),
+            handle:
+              pAny?.handle ||
+              `@${(profile?.name || "creator").toLowerCase().replace(/\s+/g, "")}`,
+            role: "creator",
+            isOnline: true,
+            last_seen: pAny?.last_seen || getUserLastSeen(creatorId) || null,
+            isSubscribed: !!sub,
+            subscriptionExpiresAt: sub?.expires_at,
+            subscriptionTier: sub?.tier_name,
+            monthly_price: pAny?.monthly_price || 1000,
+          });
+        }
+      }
+    }
+  } catch {}
+
   // 2. Check local subscriptions & local chats
   if (typeof window !== "undefined") {
     try {
@@ -8450,7 +8506,7 @@ export const getUserChatConversations = async (
     }
   }
 
-  return list;
+  return sortConversationsByRecent(list);
 };
 
 /**
@@ -8486,6 +8542,46 @@ export const getCreatorChatConversations = async (
             isSubscribed: true,
             subscriptionExpiresAt: s.expires_at,
             subscriptionTier: s.tier_name || "VIP Tier",
+          });
+        }
+      }
+    }
+  } catch {}
+
+  // 1B. Discover fans who have sent or received messages with this creator in Supabase
+  try {
+    const cleanCreatorId = (creatorId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+    if (cleanCreatorId) {
+      const { data: msgRows } = await supabase
+        .from("messages")
+        .select("sender_id, receiver_id, creator_id, content, is_ppv, created_at")
+        .or(
+          `creator_id.eq.${cleanCreatorId},receiver_id.eq.${cleanCreatorId},sender_id.eq.${cleanCreatorId}`,
+        )
+        .order("created_at", { ascending: false })
+        .limit(500);
+
+      const partnerIds = extractCreatorConversationPartnerIds(
+        cleanCreatorId,
+        msgRows || [],
+      );
+      for (const fanId of partnerIds) {
+        if (!fansMap.has(fanId)) {
+          const userProfile = await getUserProfile(fanId);
+          const sub = await checkUserSubscription(fanId, creatorId);
+          fansMap.set(fanId, {
+            id: fanId,
+            name: userProfile?.name || "Subscriber",
+            avatar: resolveUserAvatar(userProfile?.avatar, userProfile?.name),
+            role: "subscriber",
+            isOnline: true,
+            last_seen:
+              (userProfile as any)?.last_seen ||
+              getUserLastSeen(fanId) ||
+              null,
+            isSubscribed: !!sub,
+            subscriptionExpiresAt: sub?.expires_at,
+            subscriptionTier: sub?.tier_name || "Direct Chat",
           });
         }
       }
@@ -8582,7 +8678,7 @@ export const getCreatorChatConversations = async (
     );
   }
 
-  return list;
+  return sortConversationsByRecent(list);
 };
 
 // ========================

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import CreatorLayout from '../../components/CreatorLayout';
 import { 
   Search, 
@@ -24,7 +25,9 @@ import { useAuth } from '../../context/AuthContext';
 import { 
   getCreatorChatConversations, 
   getChatMessages, 
-  sendChatMessage 
+  sendChatMessage,
+  getUserProfile,
+  checkUserSubscription
 } from '../../lib/db';
 import type { ChatParticipant, ChatMessage } from '../../lib/db';
 import { validateChatMessage, stripDigits } from '../../lib/chatFilter';
@@ -36,6 +39,8 @@ type FanFilterTab = 'all' | 'vip' | 'online';
 
 const Messages = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const queryFanId = searchParams.get('fan');
   const [conversations, setConversations] = useState<ChatParticipant[]>([]);
   const [selectedFan, setSelectedFan] = useState<ChatParticipant | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -66,7 +71,7 @@ const Messages = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // 1. Load Fans / Subscribers
+  // 1. Load Fans / Subscribers (including ?fan= deep-link from chat notifications)
   useEffect(() => {
     let isMounted = true;
 
@@ -78,9 +83,33 @@ const Messages = () => {
       try {
         setLoadingChats(true);
         const list = await getCreatorChatConversations(user.id);
+
+        if (queryFanId) {
+          const exists = list.find((c) => c.id === queryFanId);
+          if (!exists) {
+            const fanProfile = await getUserProfile(queryFanId);
+            const sub = await checkUserSubscription(queryFanId, user.id);
+            list.unshift({
+              id: queryFanId,
+              name: fanProfile?.name || 'Subscriber',
+              avatar: resolveUserAvatar(fanProfile?.avatar, fanProfile?.name),
+              role: 'subscriber',
+              isOnline: true,
+              last_seen: (fanProfile as any)?.last_seen || null,
+              isSubscribed: !!sub,
+              subscriptionExpiresAt: sub?.expires_at,
+              subscriptionTier: sub?.tier_name || 'Direct Chat',
+              lastMessage: 'Direct message conversation',
+            });
+          }
+        }
+
         if (isMounted) {
           setConversations(list);
-          if (list.length > 0 && !selectedFan) {
+          if (queryFanId) {
+            const target = list.find((c) => c.id === queryFanId) || list[0] || null;
+            setSelectedFan(target);
+          } else if (list.length > 0 && !selectedFan) {
             setSelectedFan(list[0]);
           }
         }
@@ -96,7 +125,7 @@ const Messages = () => {
     return () => {
       isMounted = false;
     };
-  }, [user?.id]);
+  }, [user?.id, queryFanId]);
 
   // 2. Load Messages Thread for Selected Fan
   useEffect(() => {
