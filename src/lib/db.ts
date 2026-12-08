@@ -26,6 +26,8 @@ import {
 import { calculateAge, getPublicGenderLabel } from "./profileDemographics";
 import {
   getCreatorPayoutAmountError,
+  getCreatorPaidSubscribersError,
+  countUniquePaidSubscribers,
   normalizeKenyanMpesaPhone,
 } from "./creatorPayoutRules";
 import {
@@ -6084,6 +6086,30 @@ export const requestCreatorPayout = async (
       "Withdrawals and payouts are disabled because this creator account is suspended. Please contact platform administration.",
     );
   }
+
+  // Enforce minimum 5 distinct real paid subscribers before any payout request reaches Admin
+  const { data: paidSubTxs, error: paidSubsError } = await supabase
+    .from("transactions")
+    .select("from_user_id, to_creator_id, type, status, gross_amount")
+    .eq("to_creator_id", creatorId)
+    .eq("type", "subscription")
+    .eq("status", "completed");
+
+  if (paidSubsError) {
+    throw new Error(
+      `Could not verify your paid subscriber count: ${paidSubsError.message}`,
+    );
+  }
+
+  const paidSubscriberCount = countUniquePaidSubscribers(
+    paidSubTxs || [],
+    creatorId,
+  );
+  const subsEligibilityError = getCreatorPaidSubscribersError(paidSubscriberCount);
+  if (subsEligibilityError) {
+    throw new Error(subsEligibilityError);
+  }
+
   if (userRow.name) creatorName = userRow.name;
   if (userRow.email) creatorEmail = userRow.email;
   if (userRow.legal_name) creatorLegalName = String(userRow.legal_name).trim();

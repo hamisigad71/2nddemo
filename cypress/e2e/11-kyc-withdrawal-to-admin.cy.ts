@@ -52,31 +52,23 @@ const replyRow = (req: any, row: Record<string, any> | null) => {
 };
 
 const EARNING_TRANSACTIONS = [
-  {
-    id: "tx-sub-1",
-    type: "subscription",
-    from_user_id: "fan-001",
-    to_creator_id: CREATOR_ID,
-    gross_amount: 1000,
-    platform_fee: 300,
-    net_amount: 700,
-    status: "completed",
-    created_at: "2026-11-09T23:05:21.000Z",
-    reference_id: "SUB-TEST-1",
-  },
-  {
-    id: "tx-ppv-1",
-    type: "ppv",
-    from_user_id: "fan-002",
-    to_creator_id: CREATOR_ID,
-    gross_amount: 500,
-    platform_fee: 150,
-    net_amount: 350,
-    status: "completed",
-    created_at: "2026-10-25T12:46:15.000Z",
-    reference_id: "PPV-TEST-1",
-  },
-];
+  "fan-001",
+  "fan-002",
+  "fan-003",
+  "fan-004",
+  "fan-005",
+].map((fanId, index) => ({
+  id: `tx-sub-${index + 1}`,
+  type: "subscription",
+  from_user_id: fanId,
+  to_creator_id: CREATOR_ID,
+  gross_amount: 300,
+  platform_fee: 90,
+  net_amount: 210,
+  status: "completed",
+  created_at: `2026-11-0${index + 1}T23:05:21.000Z`,
+  reference_id: `SUB-TEST-${index + 1}`,
+}));
 
 /**
  * Catch-all stub for all background Supabase traffic (heartbeat, notifications,
@@ -375,6 +367,74 @@ describe("Workflow 11: Creator KYC + M-Pesa Withdrawal Data Sent to Admin", () =
     cy.get('[role="dialog"]').should("be.visible");
     cy.contains(/Verification pending approval/i).should("be.visible");
     cy.contains(/Request M-Pesa Withdrawal/i).should("not.exist");
+  });
+
+  it("Step 3b: Strictly blocks verified creator with >= KES 1,000 when she has fewer than 5 real paid subscribers", () => {
+    const payoutInserts: any[] = [];
+    stubSupabaseDefaults();
+
+    cy.intercept(
+      { method: "GET", url: new RegExp(`/rest/v1/users\\?.*${CREATOR_ID}`) },
+      (req) =>
+        replyRow(
+          req,
+          baseCreatorUser({
+            legal_name: LEGAL_NAME,
+            kyc_status: "verified",
+            is_verified: true,
+            kyc_id_url: `${CREATOR_ID}/123-id.png`,
+            kyc_selfie_url: `${CREATOR_ID}/123-selfie.png`,
+          }),
+        ),
+    );
+
+    cy.intercept(
+      { method: "GET", url: new RegExp(`/rest/v1/creator_profiles\\?.*${CREATOR_ID}`) },
+      (req) =>
+        replyRow(
+          req,
+          baseCreatorProfile({ kyc_status: "verified", is_verified: true }),
+        ),
+    );
+
+    cy.intercept(
+      { method: "GET", url: /\/rest\/v1\/transactions(\?|$)/ },
+      { statusCode: 200, body: EARNING_TRANSACTIONS.slice(0, 2).concat([
+        {
+          id: "tx-ppv-extra",
+          type: "ppv",
+          from_user_id: "fan-009",
+          to_creator_id: CREATOR_ID,
+          gross_amount: 1000,
+          platform_fee: 300,
+          net_amount: 700,
+          status: "completed",
+          created_at: "2026-11-12T10:00:00.000Z",
+          reference_id: "PPV-TEST-EXTRA",
+        },
+      ]) },
+    ).as("getWalletTransactions");
+
+    cy.intercept(
+      { method: "POST", url: /\/rest\/v1\/transactions(\?|$)/ },
+      (req) => {
+        payoutInserts.push(req.body);
+        req.reply({ statusCode: 201, body: req.body });
+      },
+    ).as("postPayout");
+
+    cy.loginAsCreator();
+    cy.visit("/wallet", { onBeforeLoad: seedCreatorSessionOnWindow });
+    cy.contains(/Getting things ready/i).should("not.exist");
+    cy.wait("@getWalletTransactions", { timeout: 15000 });
+
+    cy.contains("1,120", { timeout: 15000 }).should("be.visible");
+    cy.contains(/2 \/ 5 paid subscribers/i).should("be.visible");
+    cy.contains("button", /Withdraw to M-Pesa/i).should("be.disabled");
+
+    cy.wrap(null).should(() => {
+      expect(payoutInserts.length).to.eq(0);
+    });
   });
 
   it("Step 4: Verified creator withdraws -> enforces M-Pesa double-check, sends exact data to Admin & shows 48hr processing screen", () => {

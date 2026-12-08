@@ -1,4 +1,35 @@
 export const MINIMUM_CREATOR_PAYOUT_KES = 1000;
+export const MINIMUM_CREATOR_PAID_SUBSCRIBERS = 5;
+
+export const countUniquePaidSubscribers = (
+  transactions: any[] = [],
+  creatorId?: string | null,
+): number => {
+  const uniqueFanIds = new Set<string>();
+  for (const tx of transactions || []) {
+    if (!tx) continue;
+    if (tx.type !== 'subscription' || tx.status !== 'completed') continue;
+    if (Number(tx.gross_amount || 0) <= 0) continue;
+    const fanId = typeof tx.from_user_id === 'string' ? tx.from_user_id.trim() : '';
+    if (!fanId) continue;
+    if (creatorId) {
+      if (tx.to_creator_id && tx.to_creator_id !== creatorId) continue;
+      if (fanId === creatorId) continue;
+    }
+    uniqueFanIds.add(fanId);
+  }
+  return uniqueFanIds.size;
+};
+
+export const getCreatorPaidSubscribersError = (
+  paidSubscriberCount: number,
+): string | null => {
+  if (!Number.isFinite(paidSubscriberCount) || paidSubscriberCount < MINIMUM_CREATOR_PAID_SUBSCRIBERS) {
+    const safeCount = Math.max(0, Math.floor(Number(paidSubscriberCount) || 0));
+    return `You need at least ${MINIMUM_CREATOR_PAID_SUBSCRIBERS} real paid subscribers before you can request a withdrawal (currently ${safeCount}/${MINIMUM_CREATOR_PAID_SUBSCRIBERS}).`;
+  }
+  return null;
+};
 
 export const getCreatorPayoutAmountError = (
   amount: number,

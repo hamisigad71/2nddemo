@@ -2,6 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import {
   MINIMUM_CREATOR_PAYOUT_KES,
+  MINIMUM_CREATOR_PAID_SUBSCRIBERS,
+  countUniquePaidSubscribers,
+  getCreatorPaidSubscribersError,
   getCreatorPayoutAmountError,
   normalizeKenyanMpesaPhone,
   getCreatorPayoutPhoneError,
@@ -62,5 +65,39 @@ describe('creator M-Pesa phone number validation and normalization', () => {
       getCreatorPayoutPhoneError('0742351312', '') || '',
       /re-enter/i
     );
+  });
+});
+
+describe('creator minimum 5 real paid subscribers rule', () => {
+  it('requires 5 distinct paid subscribers before withdrawal', () => {
+    assert.strictEqual(MINIMUM_CREATOR_PAID_SUBSCRIBERS, 5);
+
+    // Same fan paying twice + PPV + self-subscription + pending must NOT reach 5
+    const insufficientTxs = [
+      { type: 'subscription', status: 'completed', from_user_id: 'fan-1', to_creator_id: 'c-1', gross_amount: 1000 },
+      { type: 'subscription', status: 'completed', from_user_id: 'fan-1', to_creator_id: 'c-1', gross_amount: 1000 },
+      { type: 'subscription', status: 'completed', from_user_id: 'fan-2', to_creator_id: 'c-1', gross_amount: 1000 },
+      { type: 'subscription', status: 'completed', from_user_id: 'c-1', to_creator_id: 'c-1', gross_amount: 1000 },
+      { type: 'subscription', status: 'pending', from_user_id: 'fan-3', to_creator_id: 'c-1', gross_amount: 1000 },
+      { type: 'ppv', status: 'completed', from_user_id: 'fan-4', to_creator_id: 'c-1', gross_amount: 500 },
+      { type: 'tip', status: 'completed', from_user_id: 'fan-5', to_creator_id: 'c-1', gross_amount: 500 },
+    ];
+    const count = countUniquePaidSubscribers(insufficientTxs, 'c-1');
+    assert.strictEqual(count, 2);
+    assert.match(getCreatorPaidSubscribersError(count) || '', /at least 5 real paid subscribers/i);
+    assert.match(getCreatorPaidSubscribersError(count) || '', /2\/5/);
+  });
+
+  it('unlocks withdrawal once 5 distinct paying subscribers exist', () => {
+    const validTxs = ['fan-1', 'fan-2', 'fan-3', 'fan-4', 'fan-5'].map((fanId) => ({
+      type: 'subscription',
+      status: 'completed',
+      from_user_id: fanId,
+      to_creator_id: 'c-1',
+      gross_amount: 500,
+    }));
+    const count = countUniquePaidSubscribers(validTxs, 'c-1');
+    assert.strictEqual(count, 5);
+    assert.strictEqual(getCreatorPaidSubscribersError(count), null);
   });
 });

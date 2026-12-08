@@ -1,5 +1,5 @@
--- Enforce KYC verification & documents before withdrawal for ALL creators
--- Disallows payout/withdrawal transaction insert or update if National ID & selfie are missing or unverified.
+-- Enforce KYC verification, documents, and >= 5 distinct real paid subscribers before withdrawal for ALL creators
+-- Disallows payout/withdrawal transaction insert or update if KYC is unapproved or paid subscribers < 5.
 
 CREATE OR REPLACE FUNCTION public.require_selected_creator_payout_documents()
 RETURNS trigger
@@ -13,6 +13,7 @@ DECLARE
   selfie_path text;
   user_kyc_status text;
   user_is_verified boolean;
+  paid_subscriber_count int;
 BEGIN
   IF NEW.type NOT IN ('payout', 'withdrawal')
      OR NEW.status NOT IN ('pending', 'pending_withdrawal')
@@ -38,6 +39,21 @@ BEGIN
     ELSE
       RAISE EXCEPTION 'Your KYC verification must be approved by an administrator before requesting a withdrawal';
     END IF;
+  END IF;
+
+  -- Strictly require at least 5 distinct real subscribers who have completed paid subscriptions
+  SELECT COUNT(DISTINCT from_user_id)
+  INTO paid_subscriber_count
+  FROM public.transactions
+  WHERE to_creator_id::text = creator_uid
+    AND type = 'subscription'
+    AND status = 'completed'
+    AND COALESCE(gross_amount, 0) > 0
+    AND from_user_id IS NOT NULL
+    AND from_user_id::text <> creator_uid;
+
+  IF COALESCE(paid_subscriber_count, 0) < 5 THEN
+    RAISE EXCEPTION 'At least 5 real paid subscribers are required before requesting a withdrawal (currently %/5)', COALESCE(paid_subscriber_count, 0);
   END IF;
 
   RETURN NEW;

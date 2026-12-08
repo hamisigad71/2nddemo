@@ -54,7 +54,10 @@ import { hasPrivateKycEvidence } from '../../lib/verification';
 import {
   getCreatorPayoutAmountError,
   getCreatorPayoutPhoneError,
+  getCreatorPaidSubscribersError,
+  countUniquePaidSubscribers,
   MINIMUM_CREATOR_PAYOUT_KES,
+  MINIMUM_CREATOR_PAID_SUBSCRIBERS,
   normalizeKenyanMpesaPhone,
 } from '../../lib/creatorPayoutRules';
 
@@ -214,6 +217,10 @@ const EarningsWallet = () => {
   const availableBalance = Math.max(0, totalNetEarned - pendingBalance - totalWithdrawn);
   const thresholdProgress = Math.min(100, (availableBalance / MINIMUM_CREATOR_PAYOUT_KES) * 100);
   const remainingToMinimum = Math.max(0, MINIMUM_CREATOR_PAYOUT_KES - availableBalance);
+  const paidSubscriberCount = countUniquePaidSubscribers(transactions, user?.id);
+  const remainingPaidSubscribers = Math.max(0, MINIMUM_CREATOR_PAID_SUBSCRIBERS - paidSubscriberCount);
+  const paidSubscribersError = getCreatorPaidSubscribersError(paidSubscriberCount);
+  const paidSubscriberProgress = Math.min(100, (paidSubscriberCount / MINIMUM_CREATOR_PAID_SUBSCRIBERS) * 100);
 
   const formatLabel = (type: string) => {
     if (type === 'tip') return 'Tip received';
@@ -231,6 +238,10 @@ const EarningsWallet = () => {
     }
     if (availableBalance < MINIMUM_CREATOR_PAYOUT_KES) {
       toast.error('The minimum withdrawal amount is KES 1,000.');
+      return;
+    }
+    if (paidSubscribersError) {
+      toast.error(paidSubscribersError);
       return;
     }
     if (payoutKycRequired && !payoutKycEvidenceProvided) {
@@ -255,6 +266,10 @@ const EarningsWallet = () => {
     const payoutAmountError = getCreatorPayoutAmountError(numericAmount, availableBalance);
     if (payoutAmountError) {
       toast.error(payoutAmountError);
+      return;
+    }
+    if (paidSubscribersError) {
+      toast.error(paidSubscribersError);
       return;
     }
     const phoneError = getCreatorPayoutPhoneError(payoutPhone, confirmPayoutPhone);
@@ -467,6 +482,28 @@ const EarningsWallet = () => {
                     </p>
                   </div>
                 )}
+
+                {/* Progress toward 5 real paid subscribers requirement */}
+                {paidSubscriberCount < MINIMUM_CREATOR_PAID_SUBSCRIBERS && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">
+                        Paid subscribers required to withdraw
+                      </span>
+                      <span className="font-medium text-foreground tabular-nums">
+                        {paidSubscriberCount} / {MINIMUM_CREATOR_PAID_SUBSCRIBERS} paid subscribers
+                      </span>
+                    </div>
+                    <Progress
+                      value={paidSubscriberProgress}
+                      className="h-1.5"
+                      indicatorClassName="bg-amber-500"
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Get {remainingPaidSubscribers} more real paid {remainingPaidSubscribers === 1 ? 'subscriber' : 'subscribers'} to unlock M-Pesa withdrawals.
+                    </p>
+                  </div>
+                )}
               </CardHeader>
 
               <CardContent className="px-5 sm:px-7 pt-0 pb-6 space-y-5">
@@ -534,7 +571,8 @@ const EarningsWallet = () => {
                     disabled={
                       withdrawStatus === 'pending' ||
                       payoutProfileStatus === 'loading' ||
-                      availableBalance < MINIMUM_CREATOR_PAYOUT_KES
+                      availableBalance < MINIMUM_CREATOR_PAYOUT_KES ||
+                      paidSubscriberCount < MINIMUM_CREATOR_PAID_SUBSCRIBERS
                     }
                     className="flex-1 min-h-11"
                   >
