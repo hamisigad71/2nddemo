@@ -95,9 +95,15 @@ export default function SubscribeModal({
   }, [isOpen, user, creatorId, creatorName]);
 
   const [checkingManual, setCheckingManual] = useState(false);
+  const inFlightCheckRef = useRef(false);
+  const completedCheckoutRef = useRef<string | null>(null);
 
   const checkPayment = useCallback(async () => {
-    if (!checkoutRequestId) return;
+    if (!checkoutRequestId) return false;
+    if (completedCheckoutRef.current === checkoutRequestId) return true;
+    if (inFlightCheckRef.current) return false;
+
+    inFlightCheckRef.current = true;
     setCheckingManual(true);
     setStatusMsg('Verifying with M-Pesa...');
     try {
@@ -105,7 +111,12 @@ export default function SubscribeModal({
       const status = await checkPaymentStatus(checkoutRequestId);
 
       if (status.paid) {
-        if (pollRef.current) clearInterval(pollRef.current);
+        if (completedCheckoutRef.current === checkoutRequestId) return true;
+        completedCheckoutRef.current = checkoutRequestId;
+        if (pollRef.current) {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+        }
         if (price && user) {
           try {
             const sub = await subscribeToCreator(user.id, creatorId, tierName, price, durationDays, checkoutRequestId);
@@ -121,7 +132,10 @@ export default function SubscribeModal({
         setStep('success');
         return true;
       } else if (status.failed) {
-        if (pollRef.current) clearInterval(pollRef.current);
+        if (pollRef.current) {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+        }
         setErrorMessage(status.error || 'Payment was cancelled or rejected.');
         setStep('failed');
         return false;
@@ -129,6 +143,7 @@ export default function SubscribeModal({
     } catch (err) {
       console.warn('Payment check error:', err);
     } finally {
+      inFlightCheckRef.current = false;
       setCheckingManual(false);
     }
     return false;
@@ -176,6 +191,8 @@ export default function SubscribeModal({
   const handleDarajaSTK = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!price) return;
+    completedCheckoutRef.current = null;
+    inFlightCheckRef.current = false;
     setStep('mpesa_waiting');
     setStatusMsg('Sending STK prompt to phone...');
     setErrorMessage(null);
@@ -280,7 +297,12 @@ export default function SubscribeModal({
   */
 
   const handleClose = () => {
-    if (pollRef.current) clearInterval(pollRef.current);
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+    inFlightCheckRef.current = false;
+    completedCheckoutRef.current = null;
     setTimeout(() => {
       setStep(user ? (phone ? 'method' : 'phone_setup') : 'auth_error');
       setErrorMessage(null);

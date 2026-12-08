@@ -25,51 +25,62 @@ const Checkout = () => {
   // Poll for transaction status when checkoutId is present
   useEffect(() => {
     if (!checkoutId || status !== 'pending') return;
-    
-    const checkStatus = async () => {
-       try {
-         const { checkPaymentStatus } = await import('../../lib/payments');
-         const res = await checkPaymentStatus(checkoutId);
-         if (res.paid) {
-           if (user?.id) {
-             try {
-               const { subscribeToCreator } = await import('../../lib/db');
-               const amount = parseInt(creator.price.replace(/[^\d]/g, '')) || 1000;
-               await subscribeToCreator(user.id, creator.id || 'creator-default', 'VIP Tier', amount, 30, checkoutId || undefined);
-             } catch (subErr) {
-               console.error('Checkout M-Pesa subscription activation error:', subErr);
-             }
-           }
-           setStatus('success');
-           return;
-         }
-       } catch (err) {
-         // fallback to supabase polling if applicable
-       }
 
-       const { data } = await supabase.from('transactions')
+    let inFlight = false;
+    let completed = false;
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    const completeCheckout = async () => {
+      if (completed) return;
+      completed = true;
+      if (interval) clearInterval(interval);
+      if (user?.id) {
+        try {
+          const { subscribeToCreator } = await import('../../lib/db');
+          const amount = parseInt(creator.price.replace(/[^\d]/g, '')) || 1000;
+          await subscribeToCreator(user.id, creator.id || 'creator-default', 'VIP Tier', amount, 30, checkoutId || undefined);
+        } catch (subErr) {
+          console.error('Checkout M-Pesa subscription activation error:', subErr);
+        }
+      }
+      setStatus('success');
+    };
+
+    const checkStatus = async () => {
+      if (completed || inFlight) return;
+      inFlight = true;
+      try {
+        try {
+          const { checkPaymentStatus } = await import('../../lib/payments');
+          const res = await checkPaymentStatus(checkoutId);
+          if (res.paid) {
+            await completeCheckout();
+            return;
+          }
+        } catch {
+          // fallback to supabase polling if applicable
+        }
+
+        const { data } = await supabase.from('transactions')
           .select('status')
           .eq('provider_reference', checkoutId)
           .single();
-          
-       if (data?.status === 'completed') {
-          if (user?.id) {
-            try {
-              const { subscribeToCreator } = await import('../../lib/db');
-              const amount = parseInt(creator.price.replace(/[^\d]/g, '')) || 1000;
-              await subscribeToCreator(user.id, creator.id || 'creator-default', 'VIP Tier', amount, 30, checkoutId || undefined);
-            } catch (subErr) {
-              console.error('Checkout M-Pesa subscription activation error:', subErr);
-            }
-          }
-          setStatus('success');
-       } else if (data?.status === 'failed') {
+
+        if (data?.status === 'completed') {
+          await completeCheckout();
+        } else if (data?.status === 'failed') {
+          if (interval) clearInterval(interval);
           setStatus('failed');
-       }
+        }
+      } finally {
+        inFlight = false;
+      }
     };
-    
-    const interval = setInterval(checkStatus, 3000);
-    return () => clearInterval(interval);
+
+    interval = setInterval(checkStatus, 3000);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [checkoutId, status, user, creator.id, creator.price]);
 
   const handleMpesaPay = async (e: React.FormEvent) => {

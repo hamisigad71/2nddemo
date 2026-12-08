@@ -69,7 +69,11 @@ export default function TipModal({ isOpen, onClose, creatorName, creatorId = 'cr
     if (step !== 'mpesa_waiting' || !checkoutRequestId) return;
 
     let count = 0;
+    let inFlight = false;
+    let completed = false;
     pollRef.current = setInterval(async () => {
+      if (completed || inFlight) return;
+      inFlight = true;
       count++;
       setPollCount(count);
       setStatusMsg(`Checking payment... (${count}/12)`);
@@ -79,6 +83,8 @@ export default function TipModal({ isOpen, onClose, creatorName, creatorId = 'cr
         const status = await checkPaymentStatus(checkoutRequestId);
 
         if (status.paid) {
+          if (completed) return;
+          completed = true;
           clearInterval(pollRef.current!);
           if (amount && user) {
             try {
@@ -92,6 +98,8 @@ export default function TipModal({ isOpen, onClose, creatorName, creatorId = 'cr
         }
       } catch (e) {
         console.warn('Payment polling error:', e);
+      } finally {
+        inFlight = false;
       }
 
       // Give up after 12 polls (~60 seconds)

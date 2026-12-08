@@ -79,7 +79,11 @@ export default function PPVUnlockModal({
     if (step !== 'waiting' || !checkoutRequestId || !mediaItem) return;
 
     let count = 0;
+    let inFlight = false;
+    let completed = false;
     pollRef.current = setInterval(async () => {
+      if (completed || inFlight) return;
+      inFlight = true;
       count++;
       setPollCount(count);
       setStatusMsg(`Verifying payment... (${count}/12)`);
@@ -88,6 +92,8 @@ export default function PPVUnlockModal({
         const { checkPaymentStatus } = await import('../lib/payments');
         const status = await checkPaymentStatus(checkoutRequestId);
         if (status.paid) {
+          if (completed) return;
+          completed = true;
           clearInterval(pollRef.current!);
           if (!user) {
             setErrorMessage('Sign in to unlock this content.');
@@ -109,6 +115,8 @@ export default function PPVUnlockModal({
         }
       } catch (err) {
         console.warn('PPV status poll error:', err);
+      } finally {
+        inFlight = false;
       }
 
       if (count >= 12) {

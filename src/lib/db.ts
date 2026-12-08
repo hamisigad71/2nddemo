@@ -40,6 +40,11 @@ import {
   sortConversationsByRecent,
 } from "./chatConversations";
 import {
+  buildPaymentDedupeKey,
+  findDuplicatePaymentTransaction,
+  normalizePaymentReference,
+} from "./paymentIdempotency";
+import {
   resolveCreatorAnnouncementName,
   deduplicateNotifications,
 } from "./creatorNotifications";
@@ -2432,6 +2437,9 @@ export const addComment = async (
 // 4. TRANSACTIONS (Wallet)
 // ========================
 
+const inFlightPaymentLocks = new Map<string, Promise<any>>();
+const completedPaymentCache = new Map<string, { tx: any; recordedAt: number }>();
+
 export const processPayment = async (
   type: "tip" | "subscription" | "ppv",
   fromUserId: string,
@@ -2440,181 +2448,265 @@ export const processPayment = async (
   referenceId?: string,
   _postId?: string,
 ) => {
-  const { platformFee, creatorNet: netAmount } = calculateFeeSplit(grossAmount);
-
-  let tx: any = {
-    id: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+  const cleanReferenceId = normalizePaymentReference(referenceId);
+  const dedupeKey = buildPaymentDedupeKey({
     type,
-    from_user_id: fromUserId,
-    to_creator_id: toCreatorId,
-    gross_amount: grossAmount,
-    platform_fee: platformFee,
-    net_amount: netAmount,
-    status: "completed",
-    reference_id: referenceId || null,
-    created_at: new Date().toISOString(),
-  };
-  let transactionRecorded = false;
+    fromUserId,
+    toCreatorId,
+    grossAmount,
+    referenceId: cleanReferenceId,
+  });
 
-  try {
-    const { data, error } = await supabase
-      .from("transactions")
-      .insert({
+  const cached = completedPaymentCache.get(dedupeKey);
+  if (cached && Date.now() - cached.recordedAt <= 60_000) {
+    return { ...cached.tx, duplicate_prevented: true };
+  }
+
+  const existingInFlight = inFlightPaymentLocks.get(dedupeKey);
+  if (existingInFlight) {
+    const firstResult = await existingInFlight;
+    return { ...firstResult, duplicate_prevented: true };
+  }
+
+  const runPayment = (async () => {
+    const { platformFee, creatorNet: netAmount } = calculateFeeSplit(grossAmount);
+
+    // 0. Database-level idempotency check: prevent duplicate credits for the same
+    //    reference_id or rapid (<60s) identical retry/poll burst.
+    try {
+      const { data: recentRows } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("type", type)
+        .eq("from_user_id", fromUserId)
+        .eq("to_creator_id", toCreatorId)
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      const duplicateRow = findDuplicatePaymentTransaction(recentRows || [], {
         type,
-        from_user_id: fromUserId,
-        to_creator_id: toCreatorId,
-        gross_amount: grossAmount,
-        platform_fee: platformFee,
-        net_amount: netAmount,
-        status: "completed",
-      })
-      .select()
-      .maybeSingle();
+        fromUserId,
+        toCreatorId,
+        grossAmount,
+        referenceId: cleanReferenceId,
+      });
 
-    if (data) {
-      tx = { ...data };
-      transactionRecorded = true;
-    }
-    if (error) {
+      if (duplicateRow) {
+        const result = {
+          ...duplicateRow,
+          duplicate_prevented: true,
+          transaction_recorded: true,
+        };
+        completedPaymentCache.set(dedupeKey, { tx: result, recordedAt: Date.now() });
+        return result;
+      }
+    } catch {}
+
+    let tx: any = {
+      id: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      type,
+      from_user_id: fromUserId,
+      to_creator_id: toCreatorId,
+      gross_amount: grossAmount,
+      platform_fee: platformFee,
+      net_amount: netAmount,
+      status: "completed",
+      reference_id: cleanReferenceId,
+      created_at: new Date().toISOString(),
+    };
+    let transactionRecorded = false;
+
+    try {
+      const { data, error } = await supabase
+        .from("transactions")
+        .insert({
+          type,
+          from_user_id: fromUserId,
+          to_creator_id: toCreatorId,
+          gross_amount: grossAmount,
+          platform_fee: platformFee,
+          net_amount: netAmount,
+          status: "completed",
+          reference_id: cleanReferenceId,
+        })
+        .select()
+        .maybeSingle();
+
+      if (data) {
+        tx = { ...data };
+        transactionRecorded = true;
+      }
+      if (error) {
+        if (
+          error.code === "23505" ||
+          String(error.message || "").toLowerCase().includes("duplicate")
+        ) {
+          const { data: existingByRef } = cleanReferenceId
+            ? await supabase
+                .from("transactions")
+                .select("*")
+                .eq("type", type)
+                .eq("from_user_id", fromUserId)
+                .eq("to_creator_id", toCreatorId)
+                .eq("reference_id", cleanReferenceId)
+                .maybeSingle()
+            : { data: null };
+          const result = {
+            ...(existingByRef || tx),
+            duplicate_prevented: true,
+            transaction_recorded: true,
+          };
+          completedPaymentCache.set(dedupeKey, { tx: result, recordedAt: Date.now() });
+          return result;
+        }
+        console.error(
+          "Confirmed payment transaction could not be recorded:",
+          error.message,
+        );
+      }
+    } catch (err: any) {
       console.error(
-        "Confirmed payment transaction could not be recorded:",
-        error.message,
+        "Confirmed payment transaction insert failed:",
+        err?.message || err,
       );
     }
-  } catch (err: any) {
-    console.error(
-      "Confirmed payment transaction insert failed:",
-      err?.message || err,
-    );
-  }
-  tx = { ...tx, transaction_recorded: transactionRecorded };
+    tx = { ...tx, transaction_recorded: transactionRecorded };
 
-  // Cache locally so transaction records are immediately visible in wallet/history
-  try {
-    const localKey = "tgd_all_transactions";
-    const list = JSON.parse(localStorage.getItem(localKey) || "[]");
-    localStorage.setItem(localKey, JSON.stringify([tx, ...list]));
-  } catch {}
+    // Cache locally so transaction records are immediately visible in wallet/history
+    try {
+      const localKey = "tgd_all_transactions";
+      const list = JSON.parse(localStorage.getItem(localKey) || "[]");
+      localStorage.setItem(localKey, JSON.stringify([tx, ...list]));
+    } catch {}
 
-  // Trigger Creator Notification for Tips and PPV unlocks
-  try {
-    let fanName = "A fan";
-    const { data: fanUser } = await supabase
-      .from("users")
-      .select("name")
-      .eq("uid", fromUserId)
-      .maybeSingle();
-    if (fanUser?.name) fanName = fanUser.name;
-
-    if (type === "tip") {
-      await createNotification(toCreatorId, {
-        title: "New Tip Received! 💰",
-        message: `${fanName} tipped you KES ${grossAmount.toLocaleString()}! KES ${netAmount.toLocaleString()} (after 30% platform fee) has been credited to your wallet.`,
-        type: "tip",
-        link: "/wallet",
-        action_label: "View Wallet",
-        action_url: "/wallet",
-        badge: "Tip",
-      });
-    } else if (type === "ppv") {
-      await createNotification(toCreatorId, {
-        title: "PPV Content Unlocked! 🔓",
-        message: `${fanName} unlocked your Pay-Per-View content for KES ${grossAmount.toLocaleString()}. KES ${netAmount.toLocaleString()} (after 30% platform fee) has been credited to your wallet.`,
-        type: "ppv",
-        link: "/wallet",
-        action_label: "View Wallet",
-        action_url: "/wallet",
-        badge: "PPV Unlock",
-      });
-    }
-  } catch (notifErr) {
-    console.warn("Could not dispatch creator payment notification:", notifErr);
-  }
-
-  // Notify Admins about confirmed platform payments
-  try {
-    const [{ data: fanUser }, { data: creatorUser }] = await Promise.all([
-      supabase.from("users").select("name").eq("uid", fromUserId).maybeSingle(),
-      supabase
+    // Trigger Creator Notification for Tips and PPV unlocks
+    try {
+      let fanName = "A fan";
+      const { data: fanUser } = await supabase
         .from("users")
         .select("name")
-        .eq("uid", toCreatorId)
-        .maybeSingle(),
-    ]);
-    const fanName = fanUser?.name || "A customer";
-    const creatorName = creatorUser?.name || "a creator";
-
-    const titles: Record<string, string> = {
-      subscription: `New VIP Subscriber Payment! 👑`,
-      tip: `New Creator Tip Sent! 💰`,
-      ppv: `New PPV Content Unlocked! 🔓`,
-    };
-
-    await notifyAdmins({
-      title: titles[type] || `New Payment: KES ${grossAmount.toLocaleString()}`,
-      message: `${fanName} paid KES ${grossAmount.toLocaleString()} to ${creatorName} (${type.toUpperCase()}). Net: KES ${netAmount.toLocaleString()}, Platform Fee: KES ${platformFee.toLocaleString()}.`,
-      type:
-        type === "subscription"
-          ? "subscription"
-          : type === "ppv"
-            ? "ppv"
-            : "tip",
-      link: "/admin/transactions",
-      action_label: "View Transactions",
-      action_url: "/admin/transactions",
-      badge: type.toUpperCase(),
-    });
-  } catch (err) {
-    console.error("Could not notify admins about confirmed payment:", err);
-  }
-
-  // Trigger Subscriber Notification (Receipt & Access Confirmation)
-  try {
-    if (fromUserId && fromUserId !== toCreatorId) {
-      let creatorName = "Creator";
-      const { data: creatorUser } = await supabase
-        .from("users")
-        .select("name")
-        .eq("uid", toCreatorId)
+        .eq("uid", fromUserId)
         .maybeSingle();
-      if (creatorUser?.name) creatorName = creatorUser.name;
+      if (fanUser?.name) fanName = fanUser.name;
 
       if (type === "tip") {
-        await createNotification(fromUserId, {
-          title: "Tip Sent Successfully! 🎁",
-          message: `Your tip of KES ${grossAmount.toLocaleString()} has been sent to ${creatorName}. Thank you for your support!`,
+        await createNotification(toCreatorId, {
+          title: "New Tip Received! 💰",
+          message: `${fanName} tipped you KES ${grossAmount.toLocaleString()}! KES ${netAmount.toLocaleString()} (after 30% platform fee) has been credited to your wallet.`,
           type: "tip",
-          link: `/creator/${toCreatorId}`,
-          action_label: "View Creator",
-          action_url: `/creator/${toCreatorId}`,
-          badge: "Tip Sent",
+          link: "/wallet",
+          action_label: "View Wallet",
+          action_url: "/wallet",
+          badge: "Tip",
         });
       } else if (type === "ppv") {
-        await createNotification(fromUserId, {
+        await createNotification(toCreatorId, {
           title: "PPV Content Unlocked! 🔓",
-          message: `You unlocked exclusive Pay-Per-View content from ${creatorName} for KES ${grossAmount.toLocaleString()}. It is now available to view anytime.`,
+          message: `${fanName} unlocked your Pay-Per-View content for KES ${grossAmount.toLocaleString()}. KES ${netAmount.toLocaleString()} (after 30% platform fee) has been credited to your wallet.`,
           type: "ppv",
-          link: `/user`,
-          action_label: "View in Feed",
-          action_url: `/user`,
-          badge: "PPV Unlocked",
+          link: "/wallet",
+          action_label: "View Wallet",
+          action_url: "/wallet",
+          badge: "PPV Unlock",
         });
       }
+    } catch (notifErr) {
+      console.warn("Could not dispatch creator payment notification:", notifErr);
     }
-  } catch (fanNotifErr) {
-    console.warn(
-      "Could not dispatch subscriber payment receipt notification:",
-      fanNotifErr,
-    );
-  }
 
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(
-      new CustomEvent("wallet_updated", { detail: { creatorId: toCreatorId } }),
-    );
-  }
+    // Notify Admins about confirmed platform payments
+    try {
+      const [{ data: fanUser }, { data: creatorUser }] = await Promise.all([
+        supabase.from("users").select("name").eq("uid", fromUserId).maybeSingle(),
+        supabase
+          .from("users")
+          .select("name")
+          .eq("uid", toCreatorId)
+          .maybeSingle(),
+      ]);
+      const fanName = fanUser?.name || "A customer";
+      const creatorName = creatorUser?.name || "a creator";
 
-  return tx;
+      const titles: Record<string, string> = {
+        subscription: `New VIP Subscriber Payment! 👑`,
+        tip: `New Creator Tip Sent! 💰`,
+        ppv: `New PPV Content Unlocked! 🔓`,
+      };
+
+      await notifyAdmins({
+        title: titles[type] || `New Payment: KES ${grossAmount.toLocaleString()}`,
+        message: `${fanName} paid KES ${grossAmount.toLocaleString()} to ${creatorName} (${type.toUpperCase()}). Net: KES ${netAmount.toLocaleString()}, Platform Fee: KES ${platformFee.toLocaleString()}.`,
+        type:
+          type === "subscription"
+            ? "subscription"
+            : type === "ppv"
+              ? "ppv"
+              : "tip",
+        link: "/admin/transactions",
+        action_label: "View Transactions",
+        action_url: "/admin/transactions",
+        badge: type.toUpperCase(),
+      });
+    } catch (err) {
+      console.error("Could not notify admins about confirmed payment:", err);
+    }
+
+    // Trigger Subscriber Notification (Receipt & Access Confirmation)
+    try {
+      if (fromUserId && fromUserId !== toCreatorId) {
+        let creatorName = "Creator";
+        const { data: creatorUser } = await supabase
+          .from("users")
+          .select("name")
+          .eq("uid", toCreatorId)
+          .maybeSingle();
+        if (creatorUser?.name) creatorName = creatorUser.name;
+
+        if (type === "tip") {
+          await createNotification(fromUserId, {
+            title: "Tip Sent Successfully! 🎁",
+            message: `Your tip of KES ${grossAmount.toLocaleString()} has been sent to ${creatorName}. Thank you for your support!`,
+            type: "tip",
+            link: `/creator/${toCreatorId}`,
+            action_label: "View Creator",
+            action_url: `/creator/${toCreatorId}`,
+            badge: "Tip Sent",
+          });
+        } else if (type === "ppv") {
+          await createNotification(fromUserId, {
+            title: "PPV Content Unlocked! 🔓",
+            message: `You unlocked exclusive Pay-Per-View content from ${creatorName} for KES ${grossAmount.toLocaleString()}. It is now available to view anytime.`,
+            type: "ppv",
+            link: `/user`,
+            action_label: "View in Feed",
+            action_url: `/user`,
+            badge: "PPV Unlocked",
+          });
+        }
+      }
+    } catch (fanNotifErr) {
+      console.warn(
+        "Could not dispatch subscriber payment receipt notification:",
+        fanNotifErr,
+      );
+    }
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("wallet_updated", { detail: { creatorId: toCreatorId } }),
+      );
+    }
+
+    completedPaymentCache.set(dedupeKey, { tx, recordedAt: Date.now() });
+    return tx;
+  })();
+
+  inFlightPaymentLocks.set(dedupeKey, runPayment);
+  try {
+    return await runPayment;
+  } finally {
+    inFlightPaymentLocks.delete(dedupeKey);
+  }
 };
 
 export const getCreatorTransactions = async (creatorId: string) => {
@@ -2680,6 +2772,47 @@ export const subscribeToCreator = async (
     paymentReference,
   );
 
+  // If this payment was already processed (concurrent poll / double click),
+  // return the existing active subscription without duplicating rows or subscriber count.
+  if ((payment as any)?.duplicate_prevented) {
+    try {
+      const { data: existingSub } = await supabase
+        .from("subscriptions")
+        .select("*")
+        .eq("fan_id", fanId)
+        .eq("creator_id", creatorId)
+        .eq("status", "active")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (existingSub) {
+        return {
+          id: existingSub.id,
+          fan_id: fanId,
+          creator_id: creatorId,
+          tier_name: existingSub.tier_name || tierName,
+          status: "active",
+          expiresAt: existingSub.expires_at,
+          payment,
+          duplicate_prevented: true,
+        };
+      }
+    } catch {}
+  }
+
+  let hadExistingActiveSub = false;
+  try {
+    const { data: priorSub } = await supabase
+      .from("subscriptions")
+      .select("id")
+      .eq("fan_id", fanId)
+      .eq("creator_id", creatorId)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle();
+    hadExistingActiveSub = Boolean(priorSub?.id);
+  } catch {}
+
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + durationDays);
   const expiresIso = expiresAt.toISOString();
@@ -2736,48 +2869,51 @@ export const subscribeToCreator = async (
   }
 
   // Increment creator subscriber count in creator_profiles and local storage
-  try {
-    const { data: profile } = await supabase
-      .from("creator_profiles")
-      .select("total_subscribers")
-      .eq("user_id", creatorId)
-      .maybeSingle();
-
-    const newCount = Math.max(1, ((profile?.total_subscribers || 0) + 1));
-
-    if (profile) {
-      await supabase
+  // only when this fan did not already have an active subscription
+  if (!hadExistingActiveSub) {
+    try {
+      const { data: profile } = await supabase
         .from("creator_profiles")
-        .update({ total_subscribers: newCount })
-        .eq("user_id", creatorId);
+        .select("total_subscribers")
+        .eq("user_id", creatorId)
+        .maybeSingle();
+
+      const newCount = Math.max(1, ((profile?.total_subscribers || 0) + 1));
+
+      if (profile) {
+        await supabase
+          .from("creator_profiles")
+          .update({ total_subscribers: newCount })
+          .eq("user_id", creatorId);
+      }
+
+      // Update local storage creator profile so the subscriber count reflects immediately
+      const existingLocal = getStoredCreatorProfile(creatorId) || {};
+      const updatedLocal = {
+        ...existingLocal,
+        total_subscribers: Math.max(newCount, (existingLocal.total_subscribers || 0) + 1),
+      };
+      localStorage.setItem(
+        `tgd_creator_profile_${creatorId}`,
+        JSON.stringify(updatedLocal),
+      );
+
+      // Save in global creator subscriber count store
+      const storedCountKey = `tgd_creator_sub_count_${creatorId}`;
+      const currentStoredCount = Number(localStorage.getItem(storedCountKey) || "0");
+      localStorage.setItem(storedCountKey, String(Math.max(currentStoredCount + 1, newCount)));
+
+      // Also record this subscriber in creator's local subscriber list
+      const creatorSubListKey = `tgd_creator_subs_${creatorId}`;
+      const creatorSubList = JSON.parse(localStorage.getItem(creatorSubListKey) || "[]");
+      const newCreatorSubList = [
+        { fan_id: fanId, tier_name: tierName, created_at: new Date().toISOString() },
+        ...creatorSubList.filter((item: any) => item.fan_id !== fanId),
+      ];
+      localStorage.setItem(creatorSubListKey, JSON.stringify(newCreatorSubList));
+    } catch (e) {
+      console.warn("Error incrementing subscriber count:", e);
     }
-
-    // Update local storage creator profile so the subscriber count reflects immediately
-    const existingLocal = getStoredCreatorProfile(creatorId) || {};
-    const updatedLocal = {
-      ...existingLocal,
-      total_subscribers: Math.max(newCount, (existingLocal.total_subscribers || 0) + 1),
-    };
-    localStorage.setItem(
-      `tgd_creator_profile_${creatorId}`,
-      JSON.stringify(updatedLocal),
-    );
-
-    // Save in global creator subscriber count store
-    const storedCountKey = `tgd_creator_sub_count_${creatorId}`;
-    const currentStoredCount = Number(localStorage.getItem(storedCountKey) || "0");
-    localStorage.setItem(storedCountKey, String(Math.max(currentStoredCount + 1, newCount)));
-
-    // Also record this subscriber in creator's local subscriber list
-    const creatorSubListKey = `tgd_creator_subs_${creatorId}`;
-    const creatorSubList = JSON.parse(localStorage.getItem(creatorSubListKey) || "[]");
-    const newCreatorSubList = [
-      { fan_id: fanId, tier_name: tierName, created_at: new Date().toISOString() },
-      ...creatorSubList.filter((item: any) => item.fan_id !== fanId),
-    ];
-    localStorage.setItem(creatorSubListKey, JSON.stringify(newCreatorSubList));
-  } catch (e) {
-    console.warn("Error incrementing subscriber count:", e);
   }
 
   // Send Immediate Notification to Creator

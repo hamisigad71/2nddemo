@@ -79,10 +79,16 @@ export default function EscortBookingFlowModal({
   const [statusMsg, setStatusMsg] = useState('Waiting for M-Pesa PIN confirmation...');
   const [checkingManual, setCheckingManual] = useState(false);
   const pollRef = useRef<any>(null);
+  const unlockCompletedRef = useRef(false);
+  const unlockInFlightRef = useRef(false);
+  const escrowCompletedRef = useRef(false);
+  const escrowInFlightRef = useRef(false);
 
   const totalBookingCost = escort.price_hr * durationHours;
 
   const confirmUnlockPaymentSuccess = useCallback(async () => {
+    if (unlockCompletedRef.current) return;
+    unlockCompletedRef.current = true;
     try {
       if (currentUser?.id) {
         await supabase.from('escort_contact_unlocks').insert({
@@ -124,6 +130,8 @@ export default function EscortBookingFlowModal({
     const maxPolls = 30; // ~90 seconds
 
     pollRef.current = setInterval(async () => {
+      if (unlockCompletedRef.current || unlockInFlightRef.current) return;
+      unlockInFlightRef.current = true;
       count++;
       setStatusMsg(`Waiting for M-Pesa PIN on your phone... (${count}/${maxPolls})`);
 
@@ -141,6 +149,8 @@ export default function EscortBookingFlowModal({
         }
       } catch (err) {
         console.warn('Poll error:', err);
+      } finally {
+        unlockInFlightRef.current = false;
       }
 
       if (count >= maxPolls) {
@@ -162,12 +172,16 @@ export default function EscortBookingFlowModal({
     const maxPolls = 30; // ~90 seconds
 
     pollRef.current = setInterval(async () => {
+      if (escrowCompletedRef.current || escrowInFlightRef.current) return;
+      escrowInFlightRef.current = true;
       count++;
       setStatusMsg(`Waiting for M-Pesa PIN on your phone... (${count}/${maxPolls})`);
 
       try {
         const res = await checkPaymentStatus(escrowMpesaRef);
         if (res.paid) {
+          if (escrowCompletedRef.current) return;
+          escrowCompletedRef.current = true;
           if (pollRef.current) clearInterval(pollRef.current);
           
           if (currentUser?.id) {
@@ -202,6 +216,8 @@ export default function EscortBookingFlowModal({
         }
       } catch (err) {
         console.warn('Escrow poll error:', err);
+      } finally {
+        escrowInFlightRef.current = false;
       }
 
       if (count >= maxPolls) {
@@ -606,6 +622,8 @@ export default function EscortBookingFlowModal({
                 try {
                   const res = await checkPaymentStatus(escrowMpesaRef);
                   if (res.paid) {
+                    if (escrowCompletedRef.current) return;
+                    escrowCompletedRef.current = true;
                     if (currentUser?.id) {
                       const platformCut = Math.round(totalBookingCost * 0.30);
                       const escortShare = totalBookingCost - platformCut;
