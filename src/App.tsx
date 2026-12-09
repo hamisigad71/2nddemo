@@ -11,6 +11,7 @@ import Landing from "./pages/public/Landing";
 import InstallAppPrompt from "./components/InstallAppPrompt";
 import CreatorSupportChat from "./components/CreatorSupportChat";
 import AgeVerificationModal from "./components/AgeVerificationModal";
+import ServerAlertModal from "./components/ServerAlertModal";
 
 // Keep the landing page in the initial bundle; load all other route screens on demand.
 const Discover = lazy(() => import("./pages/public/Discover"));
@@ -89,6 +90,7 @@ const AppRoutes = () => {
       )}
       <div className="min-h-screen bg-background text-foreground font-sans">
         <AgeVerificationModal />
+        <ServerAlertModal />
         <InstallAppPrompt />
         <CreatorSupportChat />
         <ErrorBoundary>

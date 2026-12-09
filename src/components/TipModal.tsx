@@ -9,6 +9,7 @@ interface TipModalProps {
   onClose: () => void;
   creatorName: string;
   creatorId?: string;
+  onSuccess?: (amount: number) => void;
 }
 
 type Step =
@@ -23,7 +24,7 @@ type Step =
   | 'success'
   | 'failed';
 
-export default function TipModal({ isOpen, onClose, creatorName, creatorId = 'creator-default' }: TipModalProps) {
+export default function TipModal({ isOpen, onClose, creatorName, creatorId = 'creator-default', onSuccess }: TipModalProps) {
   const { user } = useAuth();
   const [step, setStep] = useState<Step>('amount');
   const [amount, setAmount] = useState<number | null>(null);
@@ -94,6 +95,9 @@ export default function TipModal({ isOpen, onClose, creatorName, creatorId = 'cr
             }
           }
           setStep('success');
+          if (amount) {
+            onSuccess?.(amount);
+          }
           return;
         }
       } catch (e) {

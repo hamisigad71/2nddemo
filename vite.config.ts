@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import path from 'path'
 import dns from 'dns'
+import { resolveLiveKitToken } from './api/_lib/liveTokenHandler.ts'
 
 // Ensure Node DNS resolves IPv4 first so backend.payhero.co.ke resolves reliably
 try {
@@ -257,6 +258,40 @@ function paymentDevPlugin(): Plugin {
               message: 'Verified locally',
             }));
           }
+        }
+
+        // 4. POST /api/live/token
+        if (url.pathname === '/api/live/token' && req.method === 'POST') {
+          let bodyStr = '';
+          req.on('data', chunk => {
+            bodyStr += chunk;
+          });
+          req.on('end', async () => {
+            try {
+              const body = JSON.parse(bodyStr || '{}');
+              const authHdr = typeof req.headers.authorization === 'string'
+                ? req.headers.authorization
+                : Array.isArray(req.headers.authorization)
+                  ? req.headers.authorization[0]
+                  : '';
+              const result = await resolveLiveKitToken({
+                streamId: body?.streamId,
+                role: body?.role,
+                displayName: body?.displayName,
+                guestId: body?.guestId,
+                authHeader: authHdr,
+                env,
+              });
+              res.statusCode = result.status;
+              res.setHeader('Content-Type', 'application/json');
+              return res.end(JSON.stringify(result.body));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              return res.end(JSON.stringify({ success: false, error: err?.message || 'Failed to generate token' }));
+            }
+          });
+          return;
         }
 
         next();
