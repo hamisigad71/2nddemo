@@ -288,17 +288,18 @@ export default function LiveStudio() {
     <CreatorLayout>
       <div className="max-w-6xl mx-auto pb-16">
         {/* Top bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4 sm:mb-6">
           <button
             onClick={() => navigate('/dashboard')}
-            className="inline-flex items-center gap-2 text-zinc-400 hover:text-white transition-colors text-sm font-medium cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[44px] pr-2 text-zinc-400 hover:text-white transition-colors text-sm font-medium cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to Dashboard
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>Back to Dashboard</span>
           </button>
 
           {activeStream ? (
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-600/20 border border-red-500/40 text-red-400 text-xs font-black uppercase tracking-wider">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-600/20 border border-red-500/40 text-red-400 text-[11px] sm:text-xs font-black uppercase tracking-wider">
                 <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
                 Live Now
               </span>
@@ -307,8 +308,8 @@ export default function LiveStudio() {
               </span>
             </div>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-black uppercase tracking-wider">
-              <Radio className="w-3.5 h-3.5" /> LiveKit Studio Ready
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[11px] sm:text-xs font-black uppercase tracking-wider">
+              <Radio className="w-3.5 h-3.5 shrink-0" /> LiveKit Studio Ready
             </span>
           )}
         </div>
@@ -348,104 +349,114 @@ export default function LiveStudio() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
           {/* Video Stage */}
-          <div className="lg:col-span-2 space-y-4">
-            <div className="relative aspect-video rounded-3xl overflow-hidden bg-black border border-white/10 shadow-2xl">
-              <video
-                ref={videoRef}
-                autoPlay
-                muted
-                playsInline
-                className={`w-full h-full object-cover ${facingMode === 'user' ? 'scale-x-[-1]' : ''} ${
-                  isCamOff ? 'opacity-0' : 'opacity-100'
-                }`}
-              />
+          <div className="lg:col-span-2 space-y-3 sm:space-y-4">
+            <div className="relative">
+              <div className="relative aspect-[4/3] sm:aspect-video rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-white/10 shadow-2xl">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  className={`w-full h-full object-cover ${facingMode === 'user' ? 'scale-x-[-1]' : ''} ${
+                    isCamOff ? 'opacity-0' : 'opacity-100'
+                  }`}
+                />
 
-              {(!mediaReady || isCamOff) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-zinc-950/90">
-                  <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3 text-zinc-400">
-                    {mediaError ? <CameraOff className="w-7 h-7 text-red-400" /> : <Video className="w-7 h-7" />}
-                  </div>
-                  <p className="text-sm font-bold text-white mb-1">
-                    {isCamOff ? 'Camera Paused' : mediaError ? 'Camera Access Needed' : 'Initializing Camera...'}
-                  </p>
-                  {mediaError && (
-                    <>
-                      <p className="text-xs text-zinc-400 max-w-sm mb-4">{mediaError}</p>
-                      <button
-                        type="button"
-                        onClick={() => initCameraAndMic(facingMode).catch((e) => setMediaError(e?.message))}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-black text-xs font-black cursor-pointer"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" /> Retry Camera & Mic
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* Bottom Studio Controls Bar */}
-              <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 bg-black/75 backdrop-blur-md border border-white/15 rounded-2xl p-1.5">
-                  <button
-                    type="button"
-                    onClick={toggleMic}
-                    disabled={!mediaReady}
-                    title={isMicMuted ? 'Unmute Mic' : 'Mute Mic'}
-                    className={`p-2.5 rounded-xl transition-colors cursor-pointer ${
-                      isMicMuted ? 'bg-red-600 text-white' : 'bg-white/10 hover:bg-white/20 text-white'
+                {(!mediaReady || isCamOff) && (
+                  <div
+                    className={`absolute inset-0 flex flex-col items-center justify-center p-5 sm:p-6 text-center bg-zinc-950/90 ${
+                      mediaReady ? 'sm:pb-20' : ''
                     }`}
                   >
-                    {isMicMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={toggleCamera}
-                    disabled={!mediaReady}
-                    title={isCamOff ? 'Turn Camera On' : 'Turn Camera Off'}
-                    className={`p-2.5 rounded-xl transition-colors cursor-pointer ${
-                      isCamOff ? 'bg-red-600 text-white' : 'bg-white/10 hover:bg-white/20 text-white'
-                    }`}
-                  >
-                    {isCamOff ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={flipCamera}
-                    disabled={!mediaReady}
-                    title="Flip Camera"
-                    className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-                  >
-                    <SwitchCamera className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {activeStream && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={copyShareUrl}
-                      className="px-3.5 py-2.5 rounded-xl bg-black/75 hover:bg-black border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 backdrop-blur-md cursor-pointer"
-                    >
-                      {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedLink ? 'Copied' : 'Share Link'}
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={ending}
-                      onClick={handleEndBroadcast}
-                      className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-red-600/30 cursor-pointer disabled:opacity-50"
-                    >
-                      <Square className="w-3.5 h-3.5 fill-current" />
-                      {ending ? 'Ending...' : 'End Broadcast'}
-                    </button>
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3 text-zinc-400">
+                      {mediaError ? <CameraOff className="w-6 h-6 sm:w-7 sm:h-7 text-red-400" /> : <Video className="w-6 h-6 sm:w-7 sm:h-7" />}
+                    </div>
+                    <p className="text-sm sm:text-base font-bold text-white mb-1">
+                      {isCamOff ? 'Camera Paused' : mediaError ? 'Camera Access Needed' : 'Initializing Camera...'}
+                    </p>
+                    {mediaError && (
+                      <>
+                        <p className="text-xs text-zinc-400 max-w-xs sm:max-w-sm mb-4 leading-relaxed">
+                          {mediaError}. Allow camera &amp; mic access in your browser settings, then tap retry.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => initCameraAndMic(facingMode).catch((e) => setMediaError(e?.message))}
+                          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-black text-xs font-black cursor-pointer transition-colors"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" /> Retry Camera & Mic
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
+
+              {/* Studio Controls Bar: docked cleanly below preview on mobile, floating glass inside on desktop */}
+              {(mediaReady || activeStream) && (
+                <div className="mt-3 sm:mt-0 sm:absolute sm:bottom-4 sm:left-4 sm:right-4 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-1.5 bg-[#111216] sm:bg-black/75 sm:backdrop-blur-md border border-white/10 sm:border-white/15 rounded-2xl p-1.5">
+                    <button
+                      type="button"
+                      onClick={toggleMic}
+                      disabled={!mediaReady}
+                      title={isMicMuted ? 'Unmute Mic' : 'Mute Mic'}
+                      className={`w-11 h-11 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-40 ${
+                        isMicMuted ? 'bg-red-600 text-white' : 'bg-white/10 hover:bg-white/20 text-white'
+                      }`}
+                    >
+                      {isMicMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={toggleCamera}
+                      disabled={!mediaReady}
+                      title={isCamOff ? 'Turn Camera On' : 'Turn Camera Off'}
+                      className={`w-11 h-11 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-40 ${
+                        isCamOff ? 'bg-red-600 text-white' : 'bg-white/10 hover:bg-white/20 text-white'
+                      }`}
+                    >
+                      {isCamOff ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={flipCamera}
+                      disabled={!mediaReady}
+                      title="Flip Camera"
+                      className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer disabled:opacity-40"
+                    >
+                      <SwitchCamera className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {activeStream && (
+                    <div className="flex flex-1 sm:flex-initial items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={copyShareUrl}
+                        className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#111216] sm:bg-black/75 hover:bg-black border border-white/15 text-xs font-bold text-white flex items-center justify-center gap-1.5 sm:backdrop-blur-md cursor-pointer"
+                      >
+                        {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedLink ? 'Copied' : 'Share Link'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={ending}
+                        onClick={handleEndBroadcast}
+                        className="min-h-[44px] px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-lg shadow-red-600/30 cursor-pointer disabled:opacity-50"
+                      >
+                        <Square className="w-3.5 h-3.5 fill-current" />
+                        {ending ? 'Ending...' : 'End Broadcast'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {activeStream && (
@@ -487,7 +498,7 @@ export default function LiveStudio() {
             ) : (
               <form
                 onSubmit={handleStartBroadcast}
-                className="p-6 rounded-3xl bg-[#111216] border border-white/10 space-y-4"
+                className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-[#111216] border border-white/10 space-y-4"
               >
                 <div className="flex items-center gap-3 pb-3 border-b border-white/10">
                   <div className="w-10 h-10 rounded-xl bg-red-600/20 text-red-500 border border-red-500/30 flex items-center justify-center">
@@ -537,7 +548,7 @@ export default function LiveStudio() {
                     <button
                       type="button"
                       onClick={() => setAccessType('public')}
-                      className={`py-2.5 px-3 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                      className={`min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                         accessType === 'public'
                           ? 'bg-red-600/20 border-red-500 text-white'
                           : 'bg-zinc-950 border-zinc-800 text-zinc-400'
@@ -548,7 +559,7 @@ export default function LiveStudio() {
                     <button
                       type="button"
                       onClick={() => setAccessType('subscribers_only')}
-                      className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                      className={`min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                         accessType === 'subscribers_only'
                           ? 'bg-amber-500/20 border-amber-500 text-amber-300'
                           : 'bg-zinc-950 border-zinc-800 text-zinc-400'
@@ -562,7 +573,7 @@ export default function LiveStudio() {
                 <button
                   type="submit"
                   disabled={starting || Boolean(mediaError)}
-                  className="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-red-600/30 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[48px] py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-red-600/30 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
                 >
                   <Radio className="w-4 h-4" />
                   {starting ? 'Connecting LiveKit...' : 'Go Live Now'}
