@@ -1,9 +1,10 @@
 import { ShieldCheck, TrendingUp, Users, CheckCircle, ArrowRight, Menu, Star, Zap, Lock, X, ChevronDown, Sun, Moon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 
 const heroImages = [
+  "https://i.pinimg.com/736x/bc/aa/40/bcaa40faa1cee525632e139ddcaf709c.jpg",
   "https://i.pinimg.com/736x/c6/ff/a6/c6ffa63b68d9f215fd063ffb97f33842.jpg",
   "https://i.pinimg.com/736x/46/a5/70/46a57001c54ff217af4d11d485d4959a.jpg",
   "https://i.pinimg.com/736x/f6/b6/de/f6b6de8523e31a9f04f60ca66639c42f.jpg",
@@ -42,15 +43,7 @@ const testimonials = [
 const Landing = () => {
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [heroIndex, setHeroIndex] = useState(0);
   const [followers, setFollowers] = useState(10000);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setHeroIndex((prev) => (prev + 1) % heroImages.length);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-hidden">
@@ -127,127 +120,123 @@ const Landing = () => {
 
         {/* Hero Section */}
         <section
-          className="relative flex flex-col items-center text-center overflow-hidden min-h-[100svh] md:min-h-[100svh]"
+          data-preserve-white
+          className="relative overflow-hidden bg-gradient-to-b from-[#070709] via-[#0b0b0f] to-[#08080b] text-white"
         >
+          {/* Subtle ambient radial glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 lg:left-1/4 w-[36rem] h-[24rem] rounded-full bg-red-600/15 blur-3xl"
+          />
 
-          {/* Carousel Background Images */}
-          <div className="absolute inset-0" style={{ zIndex: 0 }}>
-            {/* Desktop Carousel */}
-            {heroImages.map((src, i) => (
-              <img
-                key={i}
-                src={src}
-                alt=""
-                aria-hidden="true"
-                className="hidden md:block absolute inset-0 w-full h-full object-cover object-center"
-                style={{
-                  opacity: i === heroIndex ? 1 : 0,
-                  transition: 'opacity 1.5s ease-in-out',
-                }}
-                loading={i <= 1 ? 'eager' : 'lazy'}
-              />
-            ))}
-            {/* Mobile Static Background */}
-            <img
-              src="https://i.pinimg.com/736x/bc/aa/40/bcaa40faa1cee525632e139ddcaf709c.jpg"
-              alt=""
-              aria-hidden="true"
-              className="md:hidden absolute inset-0 w-full h-full object-cover object-center"
-              loading="eager"
-            />
-            {/* Semi-transparent dark overlay — keeps images visible but text readable */}
-            <div
-              className="absolute inset-0 block md:hidden"
-              style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.6) 40%, rgba(10,10,12,1) 100%)' }}
-            />
-            <div
-              className="absolute inset-0 hidden md:block"
-              style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.65) 100%)' }}
-            />
-            {/* Bottom fade into page background */}
-            <div
-              className="absolute bottom-0 left-0 right-0 h-24 md:h-28"
-              style={{ background: 'linear-gradient(to top, hsl(0 0% 10%) 0%, transparent 100%)' }}
-            />
-          </div>
+          <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-10 sm:pt-12 sm:pb-14 lg:py-20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-12">
 
-          {/* Content */}
-          <div className="relative z-10 flex flex-col justify-between md:justify-center items-center px-4 sm:px-6 pt-14 pb-8 md:py-36 w-full max-w-4xl mx-auto flex-1 min-h-[100svh] md:min-h-0">
-
-            {/* TOP GROUP: Badge + Headline + Description */}
-            <div className="flex flex-col items-center text-center w-full max-w-xl md:max-w-3xl">
-              {/* Badge */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/40 border border-red-500/30 text-white text-xs md:text-sm font-semibold mb-4 md:mb-8 shadow-lg shadow-red-500/10 backdrop-blur-md transition-all cursor-default relative overflow-hidden">
-                <span className="relative flex h-2 w-2 z-10">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-                </span>
-                <span className="z-10 font-medium tracking-wide">Kenyan Creator Economy — Built Different 🇰🇪</span>
-              </div>
-
-              {/* Headline */}
-              <h1 className="hero-headline text-3xl sm:text-5xl md:text-7xl font-extrabold tracking-tight mb-3 md:mb-6 leading-[1.15]" data-preserve-white>
-                <span className="text-white drop-shadow-md">Your Content.</span>{' '}
-                <span className="text-white drop-shadow-md">Your Fans.</span>{' '}
-                <span className="text-red-500 drop-shadow-[0_2px_10px_rgba(239,68,68,0.4)]">
-                  Your Money.
-                </span>
-              </h1>
-
-              {/* Description */}
-              <p className="hero-headline text-xs sm:text-base md:text-xl text-white/90 max-w-lg md:max-w-2xl leading-relaxed px-2 drop-shadow-md" data-preserve-white>
-                The premium subscription platform for African creators. Monetize your audience directly through{' '}
-                <span className="text-white font-semibold underline decoration-red-500 decoration-2 underline-offset-2">M-Pesa</span>, cards &amp; more. No middleman. No hassle.
-              </p>
-            </div>
-
-            {/* BOTTOM GROUP: CTA + Social Proof — anchored cleanly above mobile edge */}
-            <div className="flex flex-col items-center text-center w-full mt-auto md:mt-10 pt-6">
-              {/* 2-Column Side-by-Side CTA Buttons on mobile */}
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 w-full max-w-md sm:max-w-none sm:flex sm:flex-row sm:items-center sm:justify-center">
-                <Link
-                  to="/signup"
-                  className="group flex items-center justify-center gap-1.5 bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white py-3.5 px-3 sm:px-8 sm:py-4 rounded-xl text-xs sm:text-base font-bold transition-all shadow-[0_4px_16px_rgba(220,38,38,0.35)] border border-red-500/80 text-center"
-                >
-                  <span>Start Earning</span>
-                  <ArrowRight className="hidden sm:inline-block w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform" />
-                </Link>
-                <Link
-                  to="/discover"
-                  className="flex items-center justify-center gap-1.5 bg-black/50 hover:bg-white/10 active:scale-[0.98] backdrop-blur-md text-white border border-white/20 hover:border-white/40 py-3.5 px-3 sm:px-8 sm:py-4 rounded-xl text-xs sm:text-base font-semibold transition-all text-center tracking-wide"
-                >
-                  <span>Explore Creators</span>
-                </Link>
-              </div>
-
-              {/* Social Proof Mini */}
-              <div className="mt-3.5 md:mt-6 flex items-center justify-center gap-2 text-xs sm:text-sm text-white/75 bg-black/30 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/5">
-                <div className="flex -space-x-2">
-                  {creators.slice(0, 3).map((c, i) => (
-                    <img key={i} src={c.img} alt={c.name} className="w-5 h-5 sm:w-7 sm:h-7 rounded-full border-2 border-white/40 object-cover" />
-                  ))}
+              {/* Left / Top Editorial Copy */}
+              <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left">
+                {/* Classic Tagline Pill */}
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.08] text-white text-xs sm:text-sm font-medium mb-5 shadow-md backdrop-blur-md">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
+                  </span>
+                  <span className="tracking-wide text-white/95">Kenyan Creator Economy — Built Different 🇰🇪</span>
                 </div>
-                <span>Join <strong className="text-white font-semibold">2,400+</strong> creators already earning</span>
+
+                {/* Headline */}
+                <h1 className="hero-headline text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-4 leading-[1.08]" data-preserve-white>
+                  <span className="text-white">Your Content. Your Fans.</span>{' '}
+                  <span className="text-red-500">Your Money.</span>
+                </h1>
+
+                {/* Description */}
+                <p className="hero-headline text-sm sm:text-base lg:text-lg text-white/80 max-w-lg leading-relaxed mb-6 sm:mb-8" data-preserve-white>
+                  The premium subscription platform for African creators. Monetize your audience directly through{' '}
+                  <span className="text-white font-semibold underline decoration-red-500 decoration-2 underline-offset-4">M-Pesa</span>, cards &amp; more. No middleman. No hassle.
+                </p>
+
+                {/* Primary & Secondary CTAs */}
+                <div className="grid grid-cols-2 gap-3 w-full max-w-md sm:flex sm:flex-row sm:items-center lg:justify-start">
+                  <Link
+                    to="/signup"
+                    className="group inline-flex items-center justify-center gap-2 min-h-[48px] bg-red-600 hover:bg-red-500 active:scale-[0.98] text-white px-5 sm:px-8 py-3.5 rounded-xl text-sm sm:text-base font-bold transition-all shadow-[0_6px_24px_rgba(220,38,38,0.35)]"
+                  >
+                    <span>Start Earning</span>
+                    <ArrowRight className="hidden sm:inline-block w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </Link>
+                  <Link
+                    to="/discover"
+                    className="inline-flex items-center justify-center min-h-[48px] bg-white/10 hover:bg-white/[0.16] active:scale-[0.98] backdrop-blur-md text-white px-5 sm:px-8 py-3.5 rounded-xl text-sm sm:text-base font-semibold transition-all shadow-md"
+                  >
+                    <span>Explore Creators</span>
+                  </Link>
+                </div>
+
+                {/* Social Proof */}
+                <div className="mt-5 inline-flex items-center gap-2.5 text-xs sm:text-sm text-white/80 bg-white/[0.06] px-3.5 py-1.5 rounded-full shadow-sm">
+                  <div className="flex -space-x-2">
+                    {creators.slice(0, 3).map((c, i) => (
+                      <img key={i} src={c.img} alt={c.name} className="w-6 h-6 sm:w-7 sm:h-7 rounded-full ring-2 ring-neutral-950 object-cover" />
+                    ))}
+                  </div>
+                  <span>Join <strong className="text-white font-semibold">2,400+</strong> creators already earning</span>
+                </div>
               </div>
 
-              {/* Carousel Dots */}
-              <div className="mt-8 hidden md:flex items-center gap-2">
-                {heroImages.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setHeroIndex(i)}
-                    className={`rounded-full transition-all duration-500 ${
-                      i === heroIndex
-                        ? 'w-6 h-2 bg-primary'
-                        : 'w-2 h-2 bg-white/30 hover:bg-white/60'
-                    }`}
-                    aria-label={`Go to slide ${i + 1}`}
-                  />
-                ))}
+              {/* Right / Bottom Smooth-Looping Classic Portrait Carousel */}
+              <div className="lg:col-span-6 w-full">
+                <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-white/[0.03] py-2 sm:py-3 shadow-2xl">
+                  {/* Left & right soft vignette fades */}
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-14 z-10 bg-gradient-to-r from-[#09090c] to-transparent" />
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-14 z-10 bg-gradient-to-l from-[#09090c] to-transparent" />
+
+                  <div className="hero-carousel-track flex w-max will-change-transform">
+                    {[0, 1].map((dup) => (
+                      <div key={dup} aria-hidden={dup === 1} className="flex shrink-0 gap-3 sm:gap-4 pr-3 sm:pr-4">
+                        {heroImages.map((src, i) => (
+                          <div
+                            key={`${dup}-${i}`}
+                            className="relative shrink-0 w-40 sm:w-48 lg:w-52 aspect-[3/4] rounded-xl sm:rounded-2xl overflow-hidden bg-neutral-900 shadow-xl"
+                          >
+                            <img
+                              src={src}
+                              alt=""
+                              aria-hidden="true"
+                              className="w-full h-full object-cover object-center"
+                              loading={dup === 0 && i < 4 ? 'eager' : 'lazy'}
+                            />
+                            <div
+                              aria-hidden="true"
+                              className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/10"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
+
             </div>
-
           </div>
+
+          <style>{`
+            @keyframes heroCarouselLoop {
+              0% { transform: translate3d(0, 0, 0); }
+              100% { transform: translate3d(-50%, 0, 0); }
+            }
+            .hero-carousel-track {
+              animation: heroCarouselLoop 32s linear infinite;
+            }
+            .hero-carousel-track:hover {
+              animation-play-state: paused;
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .hero-carousel-track {
+                animation: none;
+              }
+            }
+          `}</style>
         </section>
 
         {/* Global Payment Partners / Trust Badges — Infinite Marquee */}
