@@ -291,7 +291,7 @@ export default function LiveStudio() {
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4 sm:mb-6">
           <button
             onClick={() => navigate('/dashboard')}
-            className="inline-flex items-center gap-2 min-h-[44px] pr-2 text-zinc-400 hover:text-white transition-colors text-sm font-medium cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[44px] pr-2 text-muted-foreground hover:text-foreground transition-colors text-sm font-medium cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>Back to Dashboard</span>
@@ -299,16 +299,16 @@ export default function LiveStudio() {
 
           {activeStream ? (
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-600/20 border border-red-500/40 text-red-400 text-[11px] sm:text-xs font-black uppercase tracking-wider">
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-600/20 border border-red-500/40 text-red-600 dark:text-red-400 text-[11px] sm:text-xs font-black uppercase tracking-wider">
                 <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
                 Live Now
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-900 border border-white/10 text-xs font-bold text-white">
-                <Eye className="w-3.5 h-3.5 text-zinc-400" /> {viewerCount}
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-card border border-border text-xs font-bold text-foreground">
+                <Eye className="w-3.5 h-3.5 text-muted-foreground" /> {viewerCount}
               </span>
             </div>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[11px] sm:text-xs font-black uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[11px] sm:text-xs font-black uppercase tracking-wider">
               <Radio className="w-3.5 h-3.5 shrink-0" /> LiveKit Studio Ready
             </span>
           )}
@@ -318,10 +318,10 @@ export default function LiveStudio() {
         {!activeStream && resumableStream && (
           <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-bold text-white">
+              <p className="text-sm font-bold text-foreground">
                 Active stream detected: {resumableStream.title}
               </p>
-              <p className="text-xs text-amber-200/80">
+              <p className="text-xs text-amber-800 dark:text-amber-200/80">
                 Reconnect your camera to this live room or end it cleanly.
               </p>
             </div>
@@ -333,7 +333,7 @@ export default function LiveStudio() {
                   setResumableStream(null);
                   toast.success('Previous stream marked ended.');
                 }}
-                className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-300 cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-card hover:bg-muted border border-border text-xs font-bold text-foreground cursor-pointer"
               >
                 End Previous
               </button>
@@ -341,7 +341,7 @@ export default function LiveStudio() {
                 type="button"
                 disabled={starting}
                 onClick={() => handleResumeBroadcast(resumableStream)}
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
               >
                 Resume Stream
               </button>
@@ -394,17 +394,19 @@ export default function LiveStudio() {
                 )}
               </div>
 
-              {/* Studio Controls Bar: docked cleanly below preview on mobile, floating glass inside on desktop */}
+              {/* Studio Controls Bar: high-contrast themed bar below preview on mobile, floating dark glass on desktop */}
               {(mediaReady || activeStream) && (
                 <div className="mt-3 sm:mt-0 sm:absolute sm:bottom-4 sm:left-4 sm:right-4 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-1.5 bg-[#111216] sm:bg-black/75 sm:backdrop-blur-md border border-white/10 sm:border-white/15 rounded-2xl p-1.5">
+                  <div className="flex items-center gap-1.5 bg-card dark:bg-neutral-900 sm:bg-neutral-950/80 sm:backdrop-blur-md border border-border sm:border-white/15 rounded-2xl p-1.5 shadow-sm">
                     <button
                       type="button"
                       onClick={toggleMic}
                       disabled={!mediaReady}
                       title={isMicMuted ? 'Unmute Mic' : 'Mute Mic'}
                       className={`w-11 h-11 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-40 ${
-                        isMicMuted ? 'bg-red-600 text-white' : 'bg-white/10 hover:bg-white/20 text-white'
+                        isMicMuted
+                          ? 'bg-red-600 text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-900 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white sm:bg-white/10 sm:hover:bg-white/20 sm:text-white'
                       }`}
                     >
                       {isMicMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -416,7 +418,9 @@ export default function LiveStudio() {
                       disabled={!mediaReady}
                       title={isCamOff ? 'Turn Camera On' : 'Turn Camera Off'}
                       className={`w-11 h-11 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-40 ${
-                        isCamOff ? 'bg-red-600 text-white' : 'bg-white/10 hover:bg-white/20 text-white'
+                        isCamOff
+                          ? 'bg-red-600 text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-900 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white sm:bg-white/10 sm:hover:bg-white/20 sm:text-white'
                       }`}
                     >
                       {isCamOff ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
@@ -427,7 +431,7 @@ export default function LiveStudio() {
                       onClick={flipCamera}
                       disabled={!mediaReady}
                       title="Flip Camera"
-                      className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer disabled:opacity-40"
+                      className="w-11 h-11 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white sm:bg-white/10 sm:hover:bg-white/20 sm:text-white transition-colors cursor-pointer disabled:opacity-40"
                     >
                       <SwitchCamera className="w-4 h-4" />
                     </button>
@@ -438,9 +442,9 @@ export default function LiveStudio() {
                       <button
                         type="button"
                         onClick={copyShareUrl}
-                        className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#111216] sm:bg-black/75 hover:bg-black border border-white/15 text-xs font-bold text-white flex items-center justify-center gap-1.5 sm:backdrop-blur-md cursor-pointer"
+                        className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-card hover:bg-muted text-foreground dark:bg-neutral-900 dark:text-white sm:bg-neutral-950/80 sm:hover:bg-neutral-900 sm:text-white border border-border sm:border-white/15 text-xs font-bold flex items-center justify-center gap-1.5 sm:backdrop-blur-md cursor-pointer shadow-sm"
                       >
-                        {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500 sm:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                         {copiedLink ? 'Copied' : 'Share Link'}
                       </button>
 
@@ -460,10 +464,10 @@ export default function LiveStudio() {
             </div>
 
             {activeStream && (
-              <div className="p-4 rounded-2xl bg-[#111216] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-card border border-border flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-black text-white">{activeStream.title}</h2>
-                  <p className="text-xs text-zinc-400">
+                  <h2 className="text-lg font-black text-foreground">{activeStream.title}</h2>
+                  <p className="text-xs text-muted-foreground">
                     {activeStream.category} ·{' '}
                     {activeStream.accessType === 'subscribers_only' ? 'Subscribers Only' : 'Public Stream'}
                   </p>
@@ -471,7 +475,7 @@ export default function LiveStudio() {
                 <button
                   type="button"
                   onClick={() => navigate(`/live/${activeStream.id}`)}
-                  className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-zinc-200 cursor-pointer"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-muted hover:bg-muted/80 border border-border text-xs font-bold text-foreground cursor-pointer"
                 >
                   Open Viewer Page
                 </button>
@@ -550,7 +554,7 @@ export default function LiveStudio() {
                       onClick={() => setAccessType('public')}
                       className={`min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                         accessType === 'public'
-                          ? 'bg-red-600/20 border-red-500 text-white'
+                          ? 'bg-red-600/20 border-red-500 text-red-600 dark:text-white'
                           : 'bg-zinc-950 border-zinc-800 text-zinc-400'
                       }`}
                     >
@@ -561,7 +565,7 @@ export default function LiveStudio() {
                       onClick={() => setAccessType('subscribers_only')}
                       className={`min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                         accessType === 'subscribers_only'
-                          ? 'bg-amber-500/20 border-amber-500 text-amber-300'
+                          ? 'bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300'
                           : 'bg-zinc-950 border-zinc-800 text-zinc-400'
                       }`}
                     >
